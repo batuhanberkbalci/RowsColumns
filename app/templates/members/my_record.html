@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import validity_badge, penalty_rows %}
+{% block title %}My certifications &amp; penalties{% endblock %}
+{% block content %}
+<h1 class="h3">My certifications &amp; penalties</h1>
+
+<h2 class="h5 mt-4">Certifications</h2>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Category</th><th>Granted</th><th>Expires</th><th>Validity</th></tr></thead>
+  <tbody>
+  {% for c in certifications %}
+    <tr><td>{{ c.category_name }}</td><td>{{ c.granted_at|dt }}</td>
+        <td>{{ c.expires_at|dt if c.expires_at else 'no expiry' }}</td><td>{{ validity_badge(c.validity) }}</td></tr>
+  {% else %}
+    <tr><td colspan="4" class="text-muted">You have no certifications.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 class="h5 mt-4">Penalty history <span class="badge text-bg-dark">{{ total_points }} points total</span></h2>
+{{ penalty_rows(penalties, show_member=False) }}
+{% endblock %}

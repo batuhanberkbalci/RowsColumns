@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import csrf, validity_badge %}
+{% block title %}Renew certificate{% endblock %}
+{% block content %}
+<h1 class="h3">Renew certificate</h1>
+<p>{{ cert.full_name }} · {{ cert.category_name }} · granted {{ cert.granted_at|dt }} ·
+   expires {{ cert.expires_at|dt if cert.expires_at else 'never' }} · {{ validity_badge(cert.validity) }}</p>
+<form method="post" class="col-md-4">
+  {{ csrf() }}
+  <div class="mb-3">
+    <label class="form-label">New expiry date <span class="text-muted">(empty = no expiry)</span></label>
+    <input type="date" name="expires_at" class="form-control" value="{{ cert.expires_at.isoformat() if cert.expires_at else '' }}">
+  </div>
+  <button class="btn btn-primary">Renew and activate</button>
+  <a class="btn btn-link" href="{{ url_for('members.list_certifications') }}">Cancel</a>
+</form>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% macro validity_badge(v) -%}
+  {%- set cls = {'valid': 'success', 'expired': 'secondary', 'revoked': 'danger'}[v] -%}
+  <span class="badge text-bg-{{ cls }}">{{ v }}</span>
+{%- endmacro %}
+
+{% macro csrf() -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro penalty_rows(penalties, show_member=True, admin=False) %}
+<table class="table table-sm table-striped align-middle">
+  <thead><tr>
+    {% if show_member %}<th>Member</th>{% endif %}
+    <th>Reason</th><th>Points</th><th>Issued</th><th>Issued by</th><th>Reservation</th><th>Notes</th>
+    {% if admin %}<th></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for p in penalties %}
+    <tr>
+      {% if show_member %}<td><a href="{{ url_for('members.member_detail', user_id=p.user_id) }}">{{ p.full_name }}</a></td>{% endif %}
+      <td>{{ p.reason }}</td><td>{{ p.points }}</td><td>{{ p.issued_at|dt }}</td>
+      <td>{{ p.issued_by_name or '—' }}</td>
+      <td>{% if p.reservation_id %}#{{ p.reservation_id }} · {{ p.equipment_name }} · {{ p.reservation_start|dt }}{% else %}—{% endif %}</td>
+      <td>{{ p.notes or '' }}</td>
+      {% if admin %}
+      <td class="text-nowrap">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('members.edit_penalty', penalty_id=p.penalty_id) }}">Edit</a>
+        <form method="post" action="{{ url_for('members.delete_penalty', penalty_id=p.penalty_id) }}" class="d-inline"
+              onsubmit="return confirm('Remove this penalty?');">
+          {{ csrf() }}<button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="text-muted">No penalties.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}

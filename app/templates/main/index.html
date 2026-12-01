@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1 class="h3">Shared Workspace Equipment Booking Platform</h1>
+<p class="text-muted">BBF 302E · Team Rows &amp; Columns · Flask + PostgreSQL, raw SQL only.</p>
+
+<h2 class="h5 mt-4">Organizations on the platform</h2>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Name</th><th>Type</th><th>Contact</th><th>Approved users</th></tr></thead>
+  <tbody>
+  {% for o in organizations %}
+    <tr><td>{{ o.name }}</td><td>{{ o.type }}</td><td>{{ o.contact_email or '—' }}</td><td>{{ o.approved_users }}</td></tr>
+  {% else %}
+    <tr><td colspan="4" class="text-muted">No organizations yet — run <code>python sql/init_db.py --seed</code>.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p><a href="{{ url_for('main.db_health') }}">Database health check (JSON)</a></p>
+{% endblock %}

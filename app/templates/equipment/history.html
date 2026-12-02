@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "equipment/_macros.html" import csrf, item_badge, maintenance_badge %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start">
+  <div>
+    <h1 class="h3 mb-1">{{ item.name }} <small class="text-muted">{{ item.model or '' }}</small></h1>
+    <p class="text-muted mb-2"><code>{{ item.serial_no }}</code> · {{ item.category_name }} · {{ item.location_name }} · {{ item_badge(item.status) }}
+      {% if item.purchase_date %}· purchased {{ item.purchase_date|dt }}{% endif %}</p>
+  </div>
+  <div class="text-nowrap">
+    <a class="btn btn-outline-primary" href="{{ url_for('equipment.edit', equipment_id=item.equipment_id) }}">Edit</a>
+    {% if current_user.role == 'lab_manager' and item.status != 'retired' %}
+      <a class="btn btn-warning" href="{{ url_for('equipment.schedule', equipment_id=item.equipment_id) }}">Schedule maintenance</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mb-3">
+  {% if item.status != 'retired' %}
+  <form method="post" action="{{ url_for('equipment.retire', equipment_id=item.equipment_id) }}" class="d-inline"
+        onsubmit="return confirm('Retire this item? Planned maintenance will be cancelled.');">
+    {{ csrf() }}<button class="btn btn-sm btn-outline-secondary">Retire</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('equipment.delete', equipment_id=item.equipment_id) }}" class="d-inline"
+        onsubmit="return confirm('Delete this item permanently?');">
+    {{ csrf() }}<button class="btn btn-sm btn-outline-danger">Delete</button>
+  </form>
+  {% if item.has_history %}<span class="small text-muted ms-2">Has history — it can only be retired, not deleted.</span>{% endif %}
+</div>
+
+<h2 class="h5">Maintenance history</h2>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Type</th><th>Planned</th><th>Actual end</th><th>Cost</th><th>Status</th><th>Technician</th><th>Notes</th><th></th></tr></thead>
+  <tbody>
+  {% for m in records %}
+    <tr>
+      <td>{{ m.type }}</td>
+      <td>{{ m.planned_start|dt }} – {{ m.planned_end|dt }}</td>
+      <td>{{ m.actual_end|dt if m.actual_end else '—' }}</td>
+      <td>{{ '%.2f'|format(m.cost) if m.cost is not none else '—' }}</td>
+      <td>{{ maintenance_badge(m.status) }}</td>
+      <td>{{ m.technician_name or '—' }}</td>
+      <td>{{ m.notes or '' }}</td>
+      <td class="text-nowrap">
+        {% if m.status in ('planned', 'in_progress') %}
+          {% if m.conflict_count %}
+            <a class="btn btn-sm btn-outline-danger" href="{{ url_for('equipment.maintenance_conflicts', maintenance_id=m.maintenance_id) }}">{{ m.conflict_count }} conflict(s)</a>
+          {% endif %}
+          {% if m.status == 'planned' %}
+          <form method="post" action="{{ url_for('equipment.start', maintenance_id=m.maintenance_id) }}" class="d-inline">
+            {{ csrf() }}<button class="btn btn-sm btn-outline-warning">Start</button>
+          </form>
+          {% endif %}
+          <a class="btn btn-sm btn-success" href="{{ url_for('equipment.complete', maintenance_id=m.maintenance_id) }}">Complete</a>
+          <form method="post" action="{{ url_for('equipment.cancel', maintenance_id=m.maintenance_id) }}" class="d-inline"
+                onsubmit="return confirm('Cancel this maintenance period?');">
+            {{ csrf() }}<button class="btn btn-sm btn-outline-danger">Cancel</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="text-muted">No maintenance records yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<a href="{{ url_for('equipment.index') }}">&larr; All equipment</a>
+{% endblock %}

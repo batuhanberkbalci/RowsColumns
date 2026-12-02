@@ -1,7 +1,7 @@
 """Equipment & maintenance — owner: Abdullah Khanji.
 
 Tables: equipment, maintenance_records. Requirements: FR-07, FR-08, FR-09, NFR-04.
-STATUS: stub. See docs/tasks/abdullah.md for the task list.
+STATUS: implemented. See docs/tasks/abdullah.md for the task list.
 """
 from flask import Blueprint
 

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Maintenance due (Q-04){% endblock %}
+{% block content %}
+<h1 class="h3">Maintenance due <small class="text-muted">Q-04</small></h1>
+<p>Items whose usage hours since the last completed maintenance exceed the category's maintenance interval.
+   Categories without an interval are skipped.</p>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Item</th><th>Category</th><th>Location</th><th>Last maintenance</th><th>Hours used since</th><th>Interval (h)</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('equipment.history', equipment_id=r.equipment_id) }}">{{ r.name }}</a></td>
+      <td>{{ r.category_name }}</td><td>{{ r.location_name }}</td>
+      <td>{{ r.last_maintenance|dt if r.last_maintenance else 'never' }}</td>
+      <td><strong>{{ r.hours_since_last }}</strong></td><td>{{ r.interval_hours }}</td>
+      <td>{% if current_user.role == 'lab_manager' %}<a class="btn btn-sm btn-warning" href="{{ url_for('equipment.schedule', equipment_id=r.equipment_id) }}">Schedule</a>{% endif %}</td>
+    </tr>
+  {% else %}<tr><td colspan="7" class="text-muted">Nothing is due.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
+{% endblock %}

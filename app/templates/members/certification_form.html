@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import csrf %}
+{% block title %}Grant certificate{% endblock %}
+{% block content %}
+<h1 class="h3">Grant certificate</h1>
+<form method="post" class="col-md-6">
+  {{ csrf() }}
+  <div class="mb-3">
+    <label class="form-label">Member</label>
+    <select name="user_id" class="form-select" required>
+      <option value="">— choose —</option>
+      {% for m in members %}
+        <option value="{{ m.user_id }}" {{ 'selected' if form.get('user_id') == m.user_id|string }}>{{ m.full_name }} ({{ m.email }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Training-required category</label>
+    <select name="category_id" class="form-select" required>
+      <option value="">— choose —</option>
+      {% for c in categories %}
+        <option value="{{ c.category_id }}" {{ 'selected' if form.get('category_id') == c.category_id|string }}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Expiry date <span class="text-muted">(empty = no expiry)</span></label>
+    <input type="date" name="expires_at" class="form-control" value="{{ form.get('expires_at', '') }}">
+  </div>
+  <button class="btn btn-primary">Grant</button>
+  <a class="btn btn-link" href="{{ url_for('members.list_certifications') }}">Cancel</a>
+</form>
+{% endblock %}

@@ -28,7 +28,7 @@
         <a class="btn" href="{{ url_for('categories.edit', category_id=c.category_id) }}">Edit</a>
         <form class="inline" method="post"
               action="{{ url_for('categories.delete', category_id=c.category_id) }}"
-              onsubmit="return confirm('Delete this category?');">
+              onsubmit="return confirm('Delete this category?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn danger">Delete</button>
         </form>
       {% endif %}

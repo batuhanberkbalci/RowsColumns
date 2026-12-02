@@ -23,7 +23,7 @@
         <a class="btn" href="{{ url_for('locations.edit', location_id=l.location_id) }}">Edit</a>
         <form class="inline" method="post"
               action="{{ url_for('locations.delete', location_id=l.location_id) }}"
-              onsubmit="return confirm('Delete this location?');">
+              onsubmit="return confirm('Delete this location?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn danger">Delete</button>
         </form>
       {% endif %}

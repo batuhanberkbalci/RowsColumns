@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Dev login{% endblock %}
+{% block content %}
+<div class="alert alert-warning">
+  <strong>Temporary development login.</strong> Enabled by <code>DEV_LOGIN=1</code>. It will be replaced by the
+  real login (FR-01) and must be disabled for the final demo. Pending, rejected and deactivated accounts are refused (BR-7).
+</div>
+<table class="table table-sm align-middle">
+  <thead><tr><th>Organization</th><th>Name</th><th>E-mail</th><th>Role</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr class="{{ '' if u.status == 'approved' and u.is_active else 'text-muted' }}">
+      <td>{{ u.organization_name }}</td><td>{{ u.full_name }}</td><td>{{ u.email }}</td>
+      <td>{{ u.role }}</td><td>{{ u.status }}{{ '' if u.is_active else ' (inactive)' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('dev.login_as', user_id=u.user_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-primary">Log in as</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

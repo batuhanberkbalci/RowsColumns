@@ -62,7 +62,7 @@ already rolled back) and flash a friendly message, or pre-check with a SELECT an
 | `members.queries.check_certification_for_booking(cur, user_id, equipment_id, end_time)` — raises `RuleViolation` if a training-required item lacks a valid certificate | Batuhan | Malek (FR-10 booking + reschedule) | ✅ |
 | `members.queries.has_valid_certification(cur, user_id, category_id, on_date)` → bool | Batuhan | anyone | ✅ |
 | `members.queries.total_penalty_points(cur, user_id)` → int | Batuhan | Beytullah (user list), anyone | ✅ |
-| `equipment.queries.is_under_maintenance(cur, equipment_id, start, end)` → bool | Abdullah | Malek (FR-10), İsmail (Q-01) | TODO |
+| `equipment.queries.is_under_maintenance(cur, equipment_id, start, end)` → bool | Abdullah | Malek (FR-10), İsmail (Q-01) | ✅ |
 | `catalog.queries.list_categories(cur, org_id)` / `list_locations(cur, org_id)` | İsmail | Abdullah (equipment form) | TODO |
 | `auth.queries.list_users(cur, org_id, ...)` | Beytullah | others' forms (or write a small read query in your own module) | TODO |
 

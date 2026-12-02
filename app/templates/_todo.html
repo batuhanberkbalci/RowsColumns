@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not implemented yet{% endblock %}
+{% block content %}
+<div class="alert alert-secondary">
+  <h1 class="h4">{{ title }} — not implemented yet</h1>
+  <p class="mb-1">Owner: <strong>{{ owner }}</strong> · Requirements: {{ frs }}</p>
+  <p class="mb-0">Task list: <code>{{ task_file }}</code></p>
+</div>
+{% endblock %}

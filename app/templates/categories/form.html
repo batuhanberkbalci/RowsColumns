@@ -2,8 +2,7 @@
 {% block title %}Category{% endblock %}
 {% block content %}
 {% set c = category or {} %}
-<h1>{{ 'Edit' if category and category.category_id is defined else 'New' }} category</h1>
-
+<h1>{{ 'Edit' if editing else 'New' }} category</h1>
 <form method="post" action="">
   <label for="name">Name</label>
   <input type="text" id="name" name="name" maxlength="80" required

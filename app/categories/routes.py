@@ -1,5 +1,4 @@
-from flask import (Blueprint, abort, flash, redirect, render_template,
-                   request, url_for)
+from flask import (Blueprint, abort, flash, redirect, render_template, request, url_for)
 from psycopg2 import errors as pg_errors
 
 from app.auth_stub import current_user, login_required, roles_required
@@ -52,10 +51,10 @@ def _parse_form():
     return data, errs
 
 
-def _render_form(category, errs):
+def _render_form(category, errs, editing=False):
     for e in errs:
         flash(e, "error")
-    return render_template("categories/form.html", category=category)
+    return render_template("categories/form.html", category=category, editing=editing)
 
 
 @bp.route("/")

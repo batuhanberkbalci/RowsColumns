@@ -5,7 +5,6 @@ import glob
 import os
 import click
 from flask import current_app, g
-from .seed import seed_command
 
 
 
@@ -28,6 +27,7 @@ def close_db(exc=None):
 def init_app(app):
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+    from .seed import seed_command
     app.cli.add_command(seed_command)
 
 def run_sql_dir(path):

@@ -13,47 +13,47 @@ bp = Blueprint("locations", __name__, url_prefix="/locations")
 
 def _parse_form():
     f = request.form
-    errors = []
+    errs = []
 
     name = f.get("name", "").strip()
     address = f.get("address", "").strip()
     if not name:
-        errors.append("Name is required.")
+        errs.append("Name is required.")
     if not address:
-        errors.append("Address is required.")
+        errs.append("Address is required.")
 
     opening = closing = None
     try:
         opening = time.fromisoformat(f.get("opening_time", ""))
         closing = time.fromisoformat(f.get("closing_time", ""))
         if closing <= opening:
-            errors.append("Closing time must be after opening time.")
+            errs.append("Closing time must be after opening time.")
     except ValueError:
-        errors.append("Opening and closing times are required (HH:MM).")
+        errs.append("Opening and closing times are required (HH:MM).")
 
     manager_id = None
     if f.get("manager_id"):
         try:
             manager_id = int(f["manager_id"])
         except ValueError:
-            errors.append("Invalid manager.")
+            errs.append("Invalid manager.")
 
     data = dict(name=name, address=address, opening=opening,
                 closing=closing, manager_id=manager_id)
-    return data, errors
+    return data, errs
 
 
-def _check_manager(data, org_id, errors):
+def _check_manager(data, org_id, errs):
     mid = data["manager_id"]
     if mid is not None and not repo.is_lab_manager_of_org(mid, org_id):
-        errors.append("Manager must be a lab manager of your organization.")
+        errs.append("Manager must be a lab manager of your organization.")
 
 
-def _render_form(location, managers, errors):
-    for e in errors:
+def _render_form(location, managers, errs, editing=False):
+    for e in errs:
         flash(e, "error")
-    return render_template("locations/form.html",
-                           location=location, managers=managers)
+    return render_template("locations/form.html", location=location,
+                           managers=managers, editing=editing)
 
 
 @bp.route("/")
@@ -71,11 +71,11 @@ def create():
     managers = repo.list_managers(org_id)
 
     if request.method == "POST":
-        data, errors = _parse_form()
-        if not errors:
-            _check_manager(data, org_id, errors)
-        if errors:
-            return _render_form(request.form, managers, errors)
+        data, errs = _parse_form()
+        if not errs:
+            _check_manager(data, org_id, errs)
+        if errs:
+            return _render_form(request.form, managers, errs)
 
         db = get_db()
         try:
@@ -106,7 +106,7 @@ def edit(location_id):
         if not errs:
             _check_manager(data, org_id, errs)
         if errs:
-            return _render_form(request.form, managers, errs)
+            return _render_form(request.form, managers, errs, editing=True)
 
         db = get_db()
         try:
@@ -117,11 +117,12 @@ def edit(location_id):
         except pg_errors.UniqueViolation:
             db.rollback()
             return _render_form(request.form, managers,
-                                ["A location with this name already exists."])
+                                ["A location with this name already exists."],
+                                editing=True)
         flash("Location updated.", "success")
         return redirect(url_for("locations.index"))
 
-    return _render_form(location, managers, [])
+    return _render_form(location, managers, [], editing=True)
 
 
 @bp.route("/<int:location_id>/delete", methods=["POST"])
@@ -131,6 +132,7 @@ def delete(location_id):
     db = get_db()
     try:
         if repo.delete(location_id, org_id) == 0:
+            db.rollback()
             abort(404)
         db.commit()
         flash("Location deleted.", "success")

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Category{% endblock %}
+{% block content %}
+{% set c = category or {} %}
+<h1>{{ 'Edit' if category and category.category_id is defined else 'New' }} category</h1>
+
+<form method="post" action="">
+  <label for="name">Name</label>
+  <input type="text" id="name" name="name" maxlength="80" required
+         value="{{ c.name or '' }}">
+
+  <label for="description">Description</label>
+  <textarea id="description" name="description" rows="3">{{ c.description or '' }}</textarea>
+
+  <label for="max_session_hours">Maximum session length (hours)</label>
+  <input type="number" id="max_session_hours" name="max_session_hours"
+         min="1" required value="{{ c.max_session_hours or '' }}">
+
+  <label for="maintenance_interval_hours">
+    Maintenance interval (usage hours, blank = no periodic maintenance)
+  </label>
+  <input type="number" id="maintenance_interval_hours"
+         name="maintenance_interval_hours" min="1"
+         value="{{ c.maintenance_interval_hours or '' }}">
+
+  <label>
+    <input type="checkbox" name="requires_training"
+           {% if c.requires_training %}checked{% endif %}>
+    Requires training certificate
+  </label>
+
+  <p>
+    <button class="btn" type="submit">Save</button>
+    <a href="{{ url_for('categories.index') }}">Cancel</a>
+  </p>
+</form>
+{% endblock %}

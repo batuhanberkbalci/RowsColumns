@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Certification risk (Q-06){% endblock %}
+{% block content %}
+<h1 class="h3">Certification risk <small class="text-muted">Q-06</small></h1>
+<p>Upcoming reservations on training-required equipment where the member's certificate is missing, revoked
+   or expires before the reservation ends — with the member's total penalty points. Contact these members.</p>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Reservation</th><th>Start</th><th>End</th><th>Member</th><th>Equipment</th><th>Category</th>
+             <th>Risk</th><th>Cert. expires</th><th>Penalty points</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>#{{ r.reservation_id }}</td><td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td>
+      <td><a href="{{ url_for('members.member_detail', user_id=r.user_id) }}">{{ r.full_name }}</a></td>
+      <td>{{ r.equipment_name }}</td><td>{{ r.category_name }}</td>
+      <td><span class="badge text-bg-{{ 'danger' if r.risk != 'expires_before_end' else 'warning' }}">{{ r.risk }}</span></td>
+      <td>{{ r.expires_at|dt if r.expires_at else '—' }}</td><td>{{ r.penalty_points }}</td>
+    </tr>
+  {% else %}<tr><td colspan="9" class="text-muted">No reservations at risk.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
+{% endblock %}

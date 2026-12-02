@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import validity_badge, csrf %}
+{% block title %}Certifications{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Certifications</h1>
+  <a class="btn btn-primary" href="{{ url_for('members.grant_certification') }}">Grant certificate</a>
+</div>
+
+<form class="row g-2 my-3" method="get">
+  <div class="col-auto">
+    <select name="category_id" class="form-select">
+      <option value="">All training-required categories</option>
+      {% for c in categories %}
+        <option value="{{ c.category_id }}" {{ 'selected' if selected_category == c.category_id }}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <select name="validity" class="form-select">
+      <option value="">Any validity</option>
+      {% for v in validity_values %}<option value="{{ v }}" {{ 'selected' if selected_validity == v }}>{{ v }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+
+<p class="small">Certified members per category (FR-15):
+  {% for c in categories %}<a href="{{ url_for('members.certified_members', category_id=c.category_id) }}">{{ c.name }}</a>{{ ' · ' if not loop.last }}{% endfor %}
+</p>
+
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Member</th><th>Category</th><th>Granted</th><th>Expires</th><th>Validity</th><th></th></tr></thead>
+  <tbody>
+  {% for c in certifications %}
+    <tr>
+      <td><a href="{{ url_for('members.member_detail', user_id=c.user_id) }}">{{ c.full_name }}</a></td>
+      <td>{{ c.category_name }}</td><td>{{ c.granted_at|dt }}</td>
+      <td>{{ c.expires_at|dt if c.expires_at else 'no expiry' }}</td><td>{{ validity_badge(c.validity) }}</td>
+      <td class="text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('members.renew_certification', user_id=c.user_id, category_id=c.category_id) }}">Renew</a>
+        {% if c.status == 'active' %}
+        <form method="post" action="{{ url_for('members.revoke_certification', user_id=c.user_id, category_id=c.category_id) }}"
+              class="d-inline" onsubmit="return confirm('Revoke this certificate?');">
+          {{ csrf() }}<button class="btn btn-sm btn-outline-warning">Revoke</button>
+        </form>
+        {% endif %}
+        {% if current_user.role == 'org_admin' %}
+        <form method="post" action="{{ url_for('members.delete_certification', user_id=c.user_id, category_id=c.category_id) }}"
+              class="d-inline" onsubmit="return confirm('Delete this certificate permanently?');">
+          {{ csrf() }}<button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="text-muted">No certificates match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import csrf %}
+{% block title %}{{ 'Edit' if penalty else 'Record' }} penalty{% endblock %}
+{% block content %}
+<h1 class="h3">{{ 'Edit penalty #' ~ penalty.penalty_id if penalty else 'Record penalty' }}</h1>
+<form method="post" class="col-md-6">
+  {{ csrf() }}
+  <div class="mb-3">
+    <label class="form-label">Member</label>
+    {% if penalty %}
+      <input class="form-control" value="{{ penalty.full_name }}" disabled>
+    {% else %}
+      <select name="user_id" class="form-select" required>
+        <option value="">— choose —</option>
+        {% for m in members %}
+          <option value="{{ m.user_id }}" {{ 'selected' if form.get('user_id')|string == m.user_id|string }}>{{ m.full_name }} ({{ m.email }})</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Reason</label>
+    <select name="reason" class="form-select" required>
+      {% for r in reasons %}<option value="{{ r }}" {{ 'selected' if form.get('reason') == r }}>{{ r }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Points ({{ min_points }}–{{ max_points }})</label>
+    <input type="number" name="points" class="form-control" min="{{ min_points }}" max="{{ max_points }}" required
+           value="{{ form.get('points', '') }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Related reservation <span class="text-muted">(optional, last 90 days)</span></label>
+    <select name="reservation_id" class="form-select">
+      <option value="">— none —</option>
+      {% for r in reservations %}
+        <option value="{{ r.reservation_id }}" {{ 'selected' if form.get('reservation_id')|string == r.reservation_id|string }}>
+          #{{ r.reservation_id }} · {{ r.full_name }} · {{ r.equipment_name }} · {{ r.start_time|dt }} · {{ r.status }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Notes</label>
+    <textarea name="notes" class="form-control" rows="2">{{ form.get('notes') or '' }}</textarea>
+  </div>
+  <button class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="{{ url_for('members.list_penalties') }}">Cancel</a>
+</form>
+{% endblock %}

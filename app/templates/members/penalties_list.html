@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import penalty_rows %}
+{% block title %}Penalties{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Penalties</h1>
+  <a class="btn btn-danger" href="{{ url_for('members.create_penalty') }}">Record penalty</a>
+</div>
+<form class="row g-2 my-3" method="get">
+  <div class="col-auto">
+    <select name="user_id" class="form-select">
+      <option value="">All members</option>
+      {% for m in members %}<option value="{{ m.user_id }}" {{ 'selected' if selected_user == m.user_id }}>{{ m.full_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <select name="reason" class="form-select">
+      <option value="">Any reason</option>
+      {% for r in reasons %}<option value="{{ r }}" {{ 'selected' if selected_reason == r }}>{{ r }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+{{ penalty_rows(penalties, admin=current_user.role == 'org_admin') }}
+
+<h2 class="h5 mt-4">Point totals per member</h2>
+<table class="table table-sm">
+  <thead><tr><th>Member</th><th>Penalties</th><th>Total points</th><th>Last issued</th></tr></thead>
+  <tbody>
+  {% for t in totals %}
+    <tr><td><a href="{{ url_for('members.member_detail', user_id=t.user_id) }}">{{ t.full_name }}</a></td>
+        <td>{{ t.penalty_count }}</td><td>{{ t.total_points }}</td><td>{{ t.last_issued_at|dt }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">No penalties yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

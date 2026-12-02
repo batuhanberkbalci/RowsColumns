@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import validity_badge, penalty_rows %}
+{% block title %}{{ member.full_name }}{% endblock %}
+{% block content %}
+<h1 class="h3">{{ member.full_name }}</h1>
+<p class="text-muted">{{ member.email }} · {{ member.role }} · {{ member.status }}{% if member.student_no %} · No. {{ member.student_no }}{% endif %}</p>
+<p>
+  <a class="btn btn-sm btn-primary" href="{{ url_for('members.grant_certification') }}">Grant certificate</a>
+  <a class="btn btn-sm btn-outline-danger" href="{{ url_for('members.create_penalty', user_id=member.user_id) }}">Record penalty</a>
+</p>
+<h2 class="h5 mt-3">Certifications</h2>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Category</th><th>Granted</th><th>Expires</th><th>Validity</th></tr></thead>
+  <tbody>
+  {% for c in certifications %}
+    <tr><td>{{ c.category_name }}</td><td>{{ c.granted_at|dt }}</td>
+        <td>{{ c.expires_at|dt if c.expires_at else 'no expiry' }}</td><td>{{ validity_badge(c.validity) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h2 class="h5 mt-3">Penalties <span class="badge text-bg-dark">{{ total_points }} points</span></h2>
+{{ penalty_rows(penalties, show_member=False, admin=current_user.role == 'org_admin') }}
+{% endblock %}

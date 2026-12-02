@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Certified members · {{ category.name }}{% endblock %}
+{% block content %}
+<h1 class="h3">Certified members · {{ category.name }}</h1>
+{% if not category.requires_training %}<div class="alert alert-info">This category does not require training.</div>{% endif %}
+<table class="table table-sm table-striped">
+  <thead><tr><th>Member</th><th>E-mail</th><th>Granted</th><th>Expires</th></tr></thead>
+  <tbody>
+  {% for m in members %}
+    <tr><td><a href="{{ url_for('members.member_detail', user_id=m.user_id) }}">{{ m.full_name }}</a></td><td>{{ m.email }}</td>
+        <td>{{ m.granted_at|dt }}</td><td>{{ m.expires_at|dt if m.expires_at else 'no expiry' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">No member holds a valid certificate for this category.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

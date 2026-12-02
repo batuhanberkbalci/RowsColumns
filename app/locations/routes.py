@@ -1,151 +1,141 @@
-"""FR-04: an Organization Admin creates, edits and deletes locations."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from flask_login import current_user
+from datetime import time
+
+from flask import (Blueprint, abort, flash, redirect, render_template,
+                   request, url_for)
 from psycopg2 import errors as pg_errors
 
-from ..auth_utils import role_required
-from ..db import get_db
-from . import queries as q
-from .validation import (
-    DAY_NAMES,
-    blank_form_state,
-    state_from_db,
-    state_from_request,
-    summarize_hours,
-    validate_state,
-)
+from app.auth_stub import current_user, login_required, roles_required
+from app.db import get_db
+from . import repository as repo
 
 bp = Blueprint("locations", __name__, url_prefix="/locations")
 
-admin_only = role_required("org_admin")
 
-DUPLICATE_NAME = "A location with this name already exists in your organization."
+def _parse_form():
+    f = request.form
+    errors = []
+
+    name = f.get("name", "").strip()
+    address = f.get("address", "").strip()
+    if not name:
+        errors.append("Name is required.")
+    if not address:
+        errors.append("Address is required.")
+
+    opening = closing = None
+    try:
+        opening = time.fromisoformat(f.get("opening_time", ""))
+        closing = time.fromisoformat(f.get("closing_time", ""))
+        if closing <= opening:
+            errors.append("Closing time must be after opening time.")
+    except ValueError:
+        errors.append("Opening and closing times are required (HH:MM).")
+
+    manager_id = None
+    if f.get("manager_id"):
+        try:
+            manager_id = int(f["manager_id"])
+        except ValueError:
+            errors.append("Invalid manager.")
+
+    data = dict(name=name, address=address, opening=opening,
+                closing=closing, manager_id=manager_id)
+    return data, errors
 
 
-def _org_id():
-    # Always taken from the logged-in account, never from the request (NFR-07).
-    return current_user.organization_id
+def _check_manager(data, org_id, errors):
+    mid = data["manager_id"]
+    if mid is not None and not repo.is_lab_manager_of_org(mid, org_id):
+        errors.append("Manager must be a lab manager of your organization.")
 
 
-def _render_form(mode, state, errors, managers, location_id=None, stale_manager=None):
-    return render_template(
-        "locations/form.html",
-        mode=mode,
-        state=state,
-        errors=errors,
-        managers=managers,
-        day_names=DAY_NAMES,
-        location_id=location_id,
-        stale_manager=stale_manager,
-    )
+def _render_form(location, managers, errors):
+    for e in errors:
+        flash(e, "error")
+    return render_template("locations/form.html",
+                           location=location, managers=managers)
 
 
-@bp.get("/")
-@admin_only
+@bp.route("/")
+@login_required
 def index():
-    with get_db().cursor() as cur:
-        locations = q.list_locations(cur, _org_id())
-        hours = q.list_hours_for_org(cur, _org_id())
-
-    hours_by_location = {}
-    for h in hours:
-        hours_by_location.setdefault(h["location_id"], []).append(h)
-    for loc in locations:
-        loc["hours_summary"] = summarize_hours(hours_by_location.get(loc["location_id"], []))
-
-    return render_template("locations/list.html", locations=locations)
+    org_id = current_user()["organization_id"]
+    return render_template("locations/list.html",
+                           locations=repo.list_by_org(org_id))
 
 
 @bp.route("/new", methods=["GET", "POST"])
-@admin_only
+@roles_required("org_admin")
 def create():
-    db = get_db()
-    with db.cursor() as cur:
-        managers = q.list_lab_managers(cur, _org_id())
+    org_id = current_user()["organization_id"]
+    managers = repo.list_managers(org_id)
 
-    if request.method == "GET":
-        return _render_form("create", blank_form_state(), {}, managers)
+    if request.method == "POST":
+        data, errors = _parse_form()
+        if not errors:
+            _check_manager(data, org_id, errors)
+        if errors:
+            return _render_form(request.form, managers, errors)
 
-    state = state_from_request(request.form)
-    data, errors = validate_state(state, {m["user_id"] for m in managers})
-    if not errors:
+        db = get_db()
         try:
-            with db.cursor() as cur:
-                new_id = q.insert_location(cur, _org_id(), data)
-                q.replace_hours(cur, new_id, data["hours"])
+            repo.create(org_id, data["manager_id"], data["name"],
+                        data["address"], data["opening"], data["closing"])
             db.commit()
         except pg_errors.UniqueViolation:
             db.rollback()
-            errors["name"] = DUPLICATE_NAME
-        else:
-            flash(f'Location "{data["name"]}" was created.', "success")
-            return redirect(url_for("locations.index"))
+            return _render_form(request.form, managers,
+                                ["A location with this name already exists."])
+        flash("Location created.", "success")
+        return redirect(url_for("locations.index"))
 
-    return _render_form("create", state, errors, managers), 400
+    return _render_form(None, managers, [])
 
 
 @bp.route("/<int:location_id>/edit", methods=["GET", "POST"])
-@admin_only
+@roles_required("org_admin")
 def edit(location_id):
-    db = get_db()
-    with db.cursor() as cur:
-        location = q.get_location(cur, _org_id(), location_id)
-        if location is None:
-            abort(404)  # also what an admin of another organization gets
-        managers = q.list_lab_managers(cur, _org_id())
-        hours_rows = q.get_hours(cur, location_id)
+    org_id = current_user()["organization_id"]
+    location = repo.get(location_id, org_id)
+    if location is None:
+        abort(404)
+    managers = repo.list_managers(org_id)
 
-    valid_ids = {m["user_id"] for m in managers}
+    if request.method == "POST":
+        data, errs = _parse_form()
+        if not errs:
+            _check_manager(data, org_id, errs)
+        if errs:
+            return _render_form(request.form, managers, errs)
 
-    if request.method == "GET":
-        state = state_from_db(location, hours_rows)
-        stale_manager = None
-        if location["lab_manager_id"] is not None and location["lab_manager_id"] not in valid_ids:
-            # The assigned person is no longer an active, approved Lab Manager.
-            stale_manager = location["lab_manager_name"]
-            state["lab_manager_id"] = ""
-        return _render_form("edit", state, {}, managers, location_id, stale_manager)
-
-    state = state_from_request(request.form)
-    data, errors = validate_state(state, valid_ids)
-    if not errors:
+        db = get_db()
         try:
-            with db.cursor() as cur:
-                updated = q.update_location(cur, _org_id(), location_id, data)
-                if updated:
-                    q.replace_hours(cur, location_id, data["hours"])
-            if not updated:
-                db.rollback()
-                abort(404)
+            repo.update(location_id, org_id, data["manager_id"],
+                        data["name"], data["address"],
+                        data["opening"], data["closing"])
             db.commit()
         except pg_errors.UniqueViolation:
             db.rollback()
-            errors["name"] = DUPLICATE_NAME
-        else:
-            flash(f'Location "{data["name"]}" was updated.', "success")
-            return redirect(url_for("locations.index"))
-
-    return _render_form("edit", state, errors, managers, location_id), 400
-
-
-@bp.post("/<int:location_id>/delete")
-@admin_only
-def delete(location_id):
-    db = get_db()
-    try:
-        with db.cursor() as cur:
-            deleted = q.delete_location(cur, _org_id(), location_id)
-        db.commit()
-    except pg_errors.ForeignKeyViolation:
-        db.rollback()
-        flash(
-            "This location still has equipment assigned to it, so it can't be deleted. "
-            "Move or retire its equipment first.",
-            "danger",
-        )
+            return _render_form(request.form, managers,
+                                ["A location with this name already exists."])
+        flash("Location updated.", "success")
         return redirect(url_for("locations.index"))
 
-    if deleted is None:
-        abort(404)
-    flash(f'Location "{deleted["name"]}" was deleted.', "success")
+    return _render_form(location, managers, [])
+
+
+@bp.route("/<int:location_id>/delete", methods=["POST"])
+@roles_required("org_admin")
+def delete(location_id):
+    org_id = current_user()["organization_id"]
+    db = get_db()
+    try:
+        if repo.delete(location_id, org_id) == 0:
+            abort(404)
+        db.commit()
+        flash("Location deleted.", "success")
+    except pg_errors.ForeignKeyViolation:
+        db.rollback()
+        flash("Cannot delete: equipment is still housed at this location.",
+              "error")
     return redirect(url_for("locations.index"))

@@ -1,0 +1,13 @@
+{% macro csrf() -%}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro item_badge(status) -%}
+  {%- set cls = {'available': 'success', 'out_of_service': 'warning', 'retired': 'secondary'}[status] -%}
+  <span class="badge text-bg-{{ cls }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro maintenance_badge(status) -%}
+  {%- set cls = {'planned': 'primary', 'in_progress': 'warning', 'completed': 'success', 'cancelled': 'secondary'}[status] -%}
+  <span class="badge text-bg-{{ cls }}">{{ status }}</span>
+{%- endmacro %}

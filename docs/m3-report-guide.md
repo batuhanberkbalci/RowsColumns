@@ -57,3 +57,36 @@ Each member fills the rows for their own tables/routes and sends them to Abdulla
 
 **Shared work (§9):** app skeleton (factory, `db.py`, auth utils, dev login, base template),
 11 schema files from the M2 design, init/seed runner, pytest setup, README and `docs/`.
+
+## Abdullah's rows (ready to copy)
+
+**Tables:** `equipment` (Implemented), `maintenance_records` (Implemented). Indexes (NFR-04):
+`idx_equipment_category`, `idx_equipment_location`, `idx_maintenance_equipment_start`.
+
+**Queries through Flask (§6.2):**
+
+| Query | FR | Tables | Op | File |
+|---|---|---|---|---|
+| List / filter equipment (category, location, status, search) with next maintenance | FR-07 | equipment, equipment_categories, locations, maintenance_records | SELECT, JOIN, correlated subquery | `app/equipment/queries.py::list_equipment` |
+| Add / edit item (same-organization + unique serial checks, then write) | FR-07 | equipment, equipment_categories, locations | SELECT + INSERT / UPDATE | `create_equipment`, `update_equipment` |
+| Retire item (cancels planned maintenance) | FR-07 | equipment, maintenance_records | UPDATE … FROM | `retire_equipment` |
+| Delete item without history | FR-07 | equipment, reservations, maintenance_records | DELETE … USING + NOT EXISTS | `delete_equipment` |
+| Schedule maintenance (overlap, technician, status checks, then insert) | FR-08 | maintenance_records, equipment, users | SELECT … FOR UPDATE + INSERT | `schedule_maintenance` |
+| **Q-02** conflicting reservations | FR-08 | maintenance_records, equipment, locations, reservations, users | SELECT, 4-table JOIN, interval overlap | `conflicting_reservations` |
+| Start / complete / cancel maintenance | FR-09 | maintenance_records | SELECT … FOR UPDATE + UPDATE | `start_maintenance`, `complete_maintenance`, `cancel_maintenance` |
+| Maintenance history of an item | FR-09 | maintenance_records, users, reservations | SELECT, LEFT JOIN, correlated COUNT | `maintenance_history` |
+| Unbookable check for the booking transaction | FR-08, FR-10 | maintenance_records | SELECT EXISTS | `is_under_maintenance` |
+| **Q-04** maintenance due | FR-09 | equipment, equipment_categories, locations, maintenance_records, usage_sessions, reservations | nested correlated subqueries (`MAX(actual_end)`, `SUM`) | `maintenance_due` |
+
+**Routes (§7.1):** all *Implemented* — see `app/equipment/routes.py`:
+`GET /equipment/` · `GET|POST /equipment/new` · `GET|POST /equipment/<id>/edit` · `POST …/retire` · `POST …/delete` ·
+`GET /equipment/<id>/maintenance` · `GET|POST /equipment/<id>/maintenance/new` ·
+`GET /equipment/maintenance/<mid>/conflicts` · `POST …/start` · `GET|POST …/complete` · `POST …/cancel` ·
+`GET /equipment/due`.
+
+**Tests (§3.3, §4.3):** `tests/test_schema_equipment.py` (constraints), `tests/test_equipment_queries.py` (rules, Q-02, Q-04),
+`tests/test_equipment_routes.py` (roles, isolation, flow), seed checks at the end of `tests/test_seed_consistency.py`.
+
+**Note for §4.3 / Q-04 demo:** with the dev-size usage data (about 28 days of sessions) no item exceeds its category's
+maintenance interval, so `/equipment/due` is empty on the seed. Lower one category's `maintenance_interval_hours`
+(e.g. CNC Router to 5) on `/categories` as admin, then open `/equipment/due`.

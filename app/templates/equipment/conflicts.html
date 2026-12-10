@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "equipment/_macros.html" import maintenance_badge %}
+{% block title %}Maintenance conflicts (Q-02){% endblock %}
+{% block content %}
+<h1 class="h3">Reservation conflicts <small class="text-muted">Q-02</small></h1>
+<p><strong>{{ rec.equipment_name }}</strong> · {{ rec.type }} · {{ rec.planned_start|dt }} – {{ rec.planned_end|dt }}
+   · {{ maintenance_badge(rec.status) }}</p>
+{% if conflicts %}
+<p>These active reservations overlap the maintenance period. Contact the members to cancel or move them.</p>
+{% else %}
+<p class="text-success">No active reservation overlaps this period.</p>
+{% endif %}
+<table class="table table-sm table-striped">
+  <thead><tr><th>Reservation</th><th>Member</th><th>E-mail</th><th>Start</th><th>End</th><th>Status</th><th>Purpose</th></tr></thead>
+  <tbody>
+  {% for c in conflicts %}
+    <tr><td>#{{ c.reservation_id }}</td>
+        <td><a href="{{ url_for('members.member_detail', user_id=c.user_id) }}">{{ c.full_name }}</a></td>
+        <td>{{ c.email }}</td><td>{{ c.start_time|dt }}</td><td>{{ c.end_time|dt }}</td>
+        <td>{{ c.status }}</td><td>{{ c.purpose or '' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted">No conflicts.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<a href="{{ url_for('equipment.history', equipment_id=rec.equipment_id) }}">&larr; Back to the item</a>
+<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
+{% endblock %}

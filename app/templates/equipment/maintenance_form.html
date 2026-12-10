@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "equipment/_macros.html" import csrf %}
+{% block title %}Schedule maintenance{% endblock %}
+{% block content %}
+<h1 class="h3">Schedule maintenance <small class="text-muted">{{ item.name }}</small></h1>
+<p class="text-muted">The item cannot be booked during the period. Existing reservations that overlap are not cancelled; they are listed afterwards (Q-02).</p>
+<form method="post" class="row g-3" style="max-width: 760px">
+  {{ csrf() }}
+  <div class="col-md-4"><label class="form-label">Type *</label>
+    <select class="form-select" name="type" required>
+      {% for t in types %}<option value="{{ t }}" {{ 'selected' if form.get('type') == t }}>{{ t }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-4"><label class="form-label">Planned start *</label>
+    <input type="datetime-local" class="form-control" name="planned_start" value="{{ form.get('planned_start') or '' }}" required></div>
+  <div class="col-md-4"><label class="form-label">Planned end *</label>
+    <input type="datetime-local" class="form-control" name="planned_end" value="{{ form.get('planned_end') or '' }}" required></div>
+  <div class="col-md-6"><label class="form-label">Technician</label>
+    <select class="form-select" name="technician_id">
+      <option value="">— none —</option>
+      {% for t in technicians %}<option value="{{ t.user_id }}" {{ 'selected' if form.get('technician_id')|string == t.user_id|string }}>{{ t.full_name }} ({{ t.role }})</option>{% endfor %}
+    </select></div>
+  <div class="col-12"><label class="form-label">Notes</label>
+    <textarea class="form-control" name="notes" rows="3">{{ form.get('notes') or '' }}</textarea></div>
+  <div class="col-12">
+    <button class="btn btn-primary">Schedule</button>
+    <a class="btn btn-link" href="{{ url_for('equipment.history', equipment_id=item.equipment_id) }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

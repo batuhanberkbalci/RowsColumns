@@ -10,7 +10,7 @@
     {% for label, value, endpoint in [('Active users', overview.active_users, 'auth.list_users' if current_user.role == 'org_admin' else None),
                                        ('Pending registrations', overview.pending_users, 'auth.list_users' if current_user.role == 'org_admin' else None),
                                        ('Locations', overview.locations, 'locations.index'),
-                                       ('Bookable items', overview.items, 'catalog.index'),
+                                       ('Bookable items', overview.item_count, 'catalog.index'),
                                        ('Bookings today', overview.bookings_today, 'reservations.manage' if current_user.is_staff else 'reservations.index')] %}
       <div class="col-6 col-md">
         <div class="card h-100"><div class="card-body">

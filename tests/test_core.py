@@ -56,3 +56,11 @@ def test_logged_in_users_see_only_their_own_organization(client, login, world):
     login(client, world["admin_b"])
     page = client.get("/").get_data(as_text=True)
     assert "Org B" in page and "Org A" not in page
+
+
+def test_home_dashboard_shows_numbers(client, login, world):
+    """Regression: a column named 'items' rendered dict.items ('<built-in method items ...>')."""
+    login(client, world["admin_a"])
+    page = client.get("/").get_data(as_text=True)
+    assert "built-in method" not in page and "<function" not in page
+    assert 'href="/catalog/">2</a>' in page   # CAM-1 and LAS-1 in org A

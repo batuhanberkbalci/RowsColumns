@@ -60,7 +60,7 @@ def organization_overview(cur, org_id):
                                                AND u.status = 'pending') AS pending_users,
                (SELECT COUNT(*) FROM locations l WHERE l.organization_id = o.organization_id) AS locations,
                (SELECT COUNT(*) FROM equipment e JOIN locations l ON l.location_id = e.location_id
-                 WHERE l.organization_id = o.organization_id AND e.status <> 'retired') AS items,
+                 WHERE l.organization_id = o.organization_id AND e.status <> 'retired') AS item_count,
                (SELECT COUNT(*) FROM reservations r JOIN equipment e ON e.equipment_id = r.equipment_id
                  JOIN locations l ON l.location_id = e.location_id
                  WHERE l.organization_id = o.organization_id AND r.status = 'booked'

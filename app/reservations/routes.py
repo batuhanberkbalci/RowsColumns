@@ -17,7 +17,7 @@ from datetime import date, datetime
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from app.auth_utils import STAFF_ROLES, current_org_id, or_404, role_required
+from app.auth_utils import STAFF_ROLES, current_org_id, or_404, role_required, safe_next
 from app.db import cursor, transaction
 from app.errors import RuleViolation
 from app.reservations import bp
@@ -29,9 +29,14 @@ def _datetime_or_none(value, label):
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value).replace(second=0, microsecond=0)
+        parsed = datetime.fromisoformat(value)
     except ValueError:
         raise RuleViolation(f"{label} is not a valid date and time.")
+    # All times are Istanbul local time without a zone (NFR-03). A value with a UTC offset
+    # ("...+03:00") could not be compared with the database clock and crashed the page (HTTP 500).
+    if parsed.tzinfo is not None:
+        raise RuleViolation(f"{label} must be a local date and time without a time zone.")
+    return parsed.replace(second=0, microsecond=0)
 
 
 def _int_or_none(value):
@@ -45,8 +50,7 @@ def _int_or_none(value):
 
 
 def _back(default_endpoint="reservations.index"):
-    target = request.form.get("next") or ""
-    return redirect(target if target.startswith("/") and not target.startswith("//") else url_for(default_endpoint))
+    return redirect(safe_next(request.form.get("next")) or url_for(default_endpoint))
 
 
 # --------------------------------------------------------------------------------------------

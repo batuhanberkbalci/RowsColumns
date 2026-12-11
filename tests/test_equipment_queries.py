@@ -1,5 +1,5 @@
 """Business rules of app/equipment/queries.py (owner: Abdullah) — FR-07, FR-08, FR-09, Q-02, Q-04."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 

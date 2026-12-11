@@ -70,9 +70,14 @@ def _decimal_or_none(value):
     if not value:
         return None
     try:
-        return Decimal(value)
+        cost = Decimal(value)
     except InvalidOperation:
         raise RuleViolation(f"“{value}” is not a valid cost.")
+    # Decimal accepts "NaN" and "Infinity": NaN crashed the page (HTTP 500) and Infinity was
+    # saved as the cost. The column is NUMERIC(10,2), so at most 99 999 999.99.
+    if not cost.is_finite() or abs(cost) >= Decimal("100000000"):
+        raise RuleViolation(f"“{value}” is not a valid cost.")
+    return cost
 
 
 def _choice_or_none(value, allowed):

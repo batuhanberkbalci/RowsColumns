@@ -1,6 +1,7 @@
-import click
+"""Sample data for locations and equipment categories (owner: İsmail).
 
-from app.db import get_db
+Inserted by sql/seed/catalog.py during `python sql/init_db.py --reset --seed`.
+"""
 
 # One group per organization: university lab, maker space, creative studio.
 LOCATIONS = [
@@ -43,44 +44,3 @@ CATEGORIES = [
         ("Green Screen Booth", "Chroma key booth with lighting.", 4, False, None),
     ],
 ]
-
-
-@click.command("seed-my-tables")
-def seed_command():
-    db = get_db()
-    with db.cursor() as cur:
-        cur.execute("SELECT organization_id FROM organizations ORDER BY organization_id")
-        org_ids = [r["organization_id"] for r in cur.fetchall()]
-
-        for org_id, locs, cats in zip(org_ids, LOCATIONS, CATEGORIES):
-            cur.execute(
-                """SELECT user_id FROM users
-                   WHERE organization_id = %s AND role = 'lab_manager'
-                   ORDER BY user_id""",
-                (org_id,),
-            )
-            managers = [r["user_id"] for r in cur.fetchall()]
-
-            for i, (name, address, opening, closing) in enumerate(locs):
-                manager = managers[i % len(managers)] if managers else None
-                cur.execute(
-                    """INSERT INTO locations
-                         (organization_id, manager_id, name, address,
-                          opening_time, closing_time)
-                       VALUES (%s, %s, %s, %s, %s, %s)
-                       ON CONFLICT (organization_id, name) DO NOTHING""",
-                    (org_id, manager, name, address, opening, closing),
-                )
-
-            for name, desc, hours, training, interval in cats:
-                cur.execute(
-                    """INSERT INTO equipment_categories
-                         (organization_id, name, description,
-                          max_session_hours, requires_training,
-                          maintenance_interval_hours)
-                       VALUES (%s, %s, %s, %s, %s, %s)
-                       ON CONFLICT (organization_id, name) DO NOTHING""",
-                    (org_id, name, desc, hours, training, interval),
-                )
-    db.commit()
-    click.echo(f"Seeded {len(org_ids[:3])} organization(s).")

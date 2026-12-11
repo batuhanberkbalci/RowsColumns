@@ -2,7 +2,7 @@
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import login_user, logout_user
 
-from app.auth_utils import fetch_session_user
+from app.auth_utils import fetch_session_user, safe_next
 from app.db import cursor
 from app.dev import bp
 
@@ -36,7 +36,7 @@ def login_as(user_id):
         flash("That account is pending, rejected or deactivated, so it cannot log in (BR-7).", "warning")
         return redirect(url_for("dev.login"))
     flash(f"Logged in as {user.full_name} ({user.role}, {user.organization_name}).", "success")
-    return redirect(request.args.get("next") or url_for("main.index"))
+    return redirect(safe_next(request.args.get("next")) or url_for("main.index"))
 
 
 @bp.route("/logout", methods=["POST"])

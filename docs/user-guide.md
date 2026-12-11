@@ -93,7 +93,7 @@ shows the PostgreSQL version and the row count of every table.
 ### 1.7 Run the tests
 
 ```bash
-python -m pytest -q                   # whole suite (305 tests), about 40 s
+python -m pytest -q                   # whole suite (331 tests), about 40 s
 python -m pytest -v tests/test_schema_reservations.py   # one file, one line per test
 ```
 

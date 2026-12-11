@@ -11,7 +11,7 @@ from datetime import date
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from app.auth_utils import STAFF_ROLES, current_org_id, or_404, role_required
+from app.auth_utils import STAFF_ROLES, current_org_id, or_404, role_required, safe_next
 from app.db import cursor, transaction
 from app.errors import RuleViolation
 from app.members import bp
@@ -175,7 +175,7 @@ def revoke_certification(user_id, category_id):
         return redirect(url_for("members.list_certifications"))
     or_404(row)
     flash("Certificate revoked.", "warning")
-    return redirect(request.form.get("next") or url_for("members.list_certifications"))
+    return redirect(safe_next(request.form.get("next")) or url_for("members.list_certifications"))
 
 
 @bp.route("/certifications/<int:user_id>/<int:category_id>/delete", methods=["POST"])

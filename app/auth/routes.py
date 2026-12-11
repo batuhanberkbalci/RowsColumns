@@ -19,15 +19,13 @@
 Role rules: guests -> register/login; any logged-in user -> profile/password;
 org_admin only -> users, tiers, quota report (others get 403, other organizations' ids 404).
 """
-from urllib.parse import urlparse
-
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.auth import bp
 from app.auth import queries as q
-from app.auth_utils import current_org_id, fetch_session_user, or_404, role_required
+from app.auth_utils import current_org_id, fetch_session_user, or_404, role_required, safe_next
 from app.db import cursor, transaction
 from app.errors import RuleViolation
 from app.members.queries import total_penalty_points
@@ -58,12 +56,7 @@ def _required_int(value, label):
 
 def _safe_next(target):
     """Only redirect to a path on this site after login (no open redirect)."""
-    if not target:
-        return None
-    parts = urlparse(target)
-    if parts.scheme or parts.netloc or not target.startswith("/"):
-        return None
-    return target
+    return safe_next(target)
 
 
 # --------------------------------------------------------------------------------------------

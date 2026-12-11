@@ -10,3 +10,4 @@ DROP TABLE IF EXISTS locations CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS membership_tiers CASCADE;
 DROP TABLE IF EXISTS organizations CASCADE;
+DROP FUNCTION IF EXISTS check_reservation_session_consistency() CASCADE;

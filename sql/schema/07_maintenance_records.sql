@@ -14,7 +14,12 @@ CREATE TABLE maintenance_records (
     status         VARCHAR(20)   NOT NULL DEFAULT 'planned'
                    CHECK (status IN ('planned', 'in_progress', 'completed', 'cancelled')),
     notes          TEXT,
-    CONSTRAINT chk_maintenance_period CHECK (planned_end > planned_start)
+    CONSTRAINT chk_maintenance_period CHECK (planned_end > planned_start),
+    -- M2 feedback: a completed record must have actual_end, any other status must not.
+    CONSTRAINT chk_maintenance_actual_end
+        CHECK ((status = 'completed') = (actual_end IS NOT NULL)),
+    CONSTRAINT chk_maintenance_actual_after_start
+        CHECK (actual_end IS NULL OR actual_end >= planned_start)
 );
 
 -- NFR-04: conflict check with reservations.

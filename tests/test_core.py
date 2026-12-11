@@ -24,7 +24,24 @@ def test_dev_login_and_logout(client, login, world):
     assert client.get("/members/me").status_code == 302
 
 
-def test_stub_pages_render(client, login, world):
+def test_every_module_landing_page_renders(client, login, world):
     login(client, world["admin_a"])
-    for url in ["/catalog/", "/reservations/", "/equipment/", "/auth/"]:
-        assert client.get(url).status_code == 200, url
+    for url in ["/catalog/", "/reservations/", "/equipment/", "/auth/", "/locations/", "/categories/",
+                "/members/me"]:
+        resp = client.get(url, follow_redirects=True)
+        assert resp.status_code == 200, url
+        assert b"not implemented yet" not in resp.data, url
+
+
+def test_database_error_safety_net_returns_400_not_500(app, client, login, world):
+    """A constraint violation nobody caught becomes a 400 page naming the constraint."""
+    from app.db import transaction
+
+    @app.route("/_test/violate")
+    def _violate():
+        with transaction() as cur:
+            cur.execute("INSERT INTO organizations (name, type) VALUES ('X', 'spaceship')")
+        return "unreachable"
+
+    resp = client.get("/_test/violate")
+    assert resp.status_code == 400 and b"organizations_type_check" in resp.data

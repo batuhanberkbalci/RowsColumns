@@ -75,5 +75,26 @@ def transaction():
         cur.close()
 
 
+@contextmanager
+def savepoint(cur, name="sp"):
+    """Run one statement whose constraint error the caller wants to turn into a RuleViolation.
+
+    A failed statement aborts the whole PostgreSQL transaction ("current transaction is aborted").
+    Wrapping it in a SAVEPOINT lets the caller catch e.g. UniqueViolation, roll back only that
+    statement and keep using the cursor (important in tests and multi-step transactions):
+
+        with savepoint(cur):
+            cur.execute("INSERT ...")
+    The savepoint is not released on success, so the caller can still fetchone() the result of
+    the statement after the block; it disappears at COMMIT / ROLLBACK of the transaction.
+    """
+    cur.execute(f"SAVEPOINT {name}")  # constant identifier, never user input
+    try:
+        yield
+    except Exception:
+        cur.execute(f"ROLLBACK TO SAVEPOINT {name}")
+        raise
+
+
 def init_app(app):
     app.teardown_appcontext(close_db)

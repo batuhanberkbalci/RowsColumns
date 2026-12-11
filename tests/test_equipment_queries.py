@@ -20,9 +20,11 @@ def new_item(cur, w, serial="NEW-1", **kw):
 
 def insert_maintenance(cur, eq, start, end, status="planned", type_="preventive", tech=None):
     cur.execute(
-        """INSERT INTO maintenance_records (equipment_id, technician_id, type, planned_start, planned_end, status)
-           VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
-        (eq, tech, type_, start, end, status),
+        """INSERT INTO maintenance_records (equipment_id, technician_id, type, planned_start, planned_end, status,
+                                            actual_end)
+           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+        # chk_maintenance_actual_end: a completed record always has its actual end
+        (eq, tech, type_, start, end, status, end if status == "completed" else None),
     )
     return cur.fetchone()
 
@@ -313,7 +315,9 @@ def test_history_newest_first_with_conflict_count(cur, world):
 
 def add_session(cur, w, reservation_id, start, hours):
     cur.execute("""INSERT INTO usage_sessions (reservation_id, checked_in_at, checked_out_at, return_condition)
-                   VALUES (%s, %s, %s, 'good')""", (reservation_id, start, start + timedelta(hours=hours)))
+                   VALUES (%s, %s, %s, 'good')
+                   ON CONFLICT (reservation_id) DO UPDATE
+                   SET checked_in_at = EXCLUDED.checked_in_at, checked_out_at = EXCLUDED.checked_out_at""", (reservation_id, start, start + timedelta(hours=hours)))
 
 
 def test_q04_item_over_interval_is_due(cur, world):

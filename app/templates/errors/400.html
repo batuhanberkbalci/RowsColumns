@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Rejected by the database{% endblock %}
+{% block content %}
+<div class="alert alert-danger">
+  <h1 class="h4">The database rejected this change</h1>
+  <p class="mb-1">{{ detail }}</p>
+  {% if constraint %}<p class="mb-0">Constraint: <code>{{ constraint }}</code></p>{% endif %}
+</div>
+<a class="btn btn-outline-secondary" href="javascript:history.back()">Go back</a>
+{% endblock %}

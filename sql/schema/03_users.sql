@@ -21,3 +21,6 @@ CREATE TABLE users (
 );
 
 CREATE INDEX idx_users_organization ON users (organization_id);
+
+-- BR-1: e-mail unique regardless of letter case ('Ali@x.com' and 'ali@x.com' are the same account).
+CREATE UNIQUE INDEX uq_users_email_lower ON users (lower(email));

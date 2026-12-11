@@ -222,7 +222,9 @@ def test_history_page_and_due_page(client, login, world, conn, cur):
     assert "Maintenance history" in html and "Complete" in html and "Schedule maintenance" not in html
     cur.execute("UPDATE equipment_categories SET maintenance_interval_hours = 1 WHERE category_id = %s", (world["laser"],))
     cur.execute("""INSERT INTO usage_sessions (reservation_id, checked_in_at, checked_out_at, return_condition)
-                   VALUES (%s, %s, %s, 'good')""", (world["r_m1_past"], world["day"](-5), world["day"](-5) + timedelta(hours=2)))
+                   VALUES (%s, %s, %s, 'good')
+                   ON CONFLICT (reservation_id) DO UPDATE
+                   SET checked_in_at = EXCLUDED.checked_in_at, checked_out_at = EXCLUDED.checked_out_at""", (world["r_m1_past"], world["day"](-5), world["day"](-5) + timedelta(hours=2)))
     conn.commit()
     html = client.get("/equipment/due").get_data(as_text=True)
     assert "LAS-1" in html and "SQL used" in html

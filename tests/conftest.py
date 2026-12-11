@@ -133,6 +133,10 @@ def world(conn):
     w["r_m2_future"] = reservation(w["m2"], w["laser1"], day(6))
     w["r_m2_camera"] = reservation(w["m2"], w["camera1"], day(7))
     w["r_mb_future"] = reservation(w["mb"], w["printer1"], day(5))
+    # a completed reservation always has a closed usage session (trg_reservation_session_consistency)
+    cur.execute("""INSERT INTO usage_sessions (reservation_id, checked_in_by, checked_in_at, checked_out_at,
+                   return_condition) VALUES (%s, %s, %s, %s, 'good')""",
+                (w["r_m1_past"], w["manager_a"], day(-5), day(-5) + timedelta(hours=2)))
     w["day"] = day
     conn.commit()
     cur.close()

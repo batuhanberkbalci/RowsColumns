@@ -82,4 +82,21 @@ def create_app(config_class=Config):
     def not_found(_e):
         return render_template("errors/404.html"), 404
 
+    # Safety net: a constraint the database enforces (CHECK, UNIQUE, FK, NOT NULL, exclusion,
+    # value too long / out of range) that a module did not catch itself. The transaction is
+    # rolled back and the user gets a 400 page naming the rule instead of a 500 error.
+    import psycopg2
+    from flask import g
+
+    @app.errorhandler(psycopg2.IntegrityError)
+    @app.errorhandler(psycopg2.DataError)
+    def database_rule_violated(e):
+        conn = g.get("db")
+        if conn is not None:
+            conn.rollback()
+        diag = getattr(e, "diag", None)
+        constraint = getattr(diag, "constraint_name", None)
+        detail = getattr(diag, "message_primary", None) or str(e).splitlines()[0]
+        return render_template("errors/400.html", constraint=constraint, detail=detail), 400
+
     return app

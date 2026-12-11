@@ -18,7 +18,7 @@
   <li class="nav-item"><a class="nav-link {{ 'active' if active == 'usage' }}" href="{{ url_for('reservations.usage') }}">Usage history</a></li>
   {% if current_user.is_staff %}
   <li class="nav-item"><a class="nav-link {{ 'active' if active == 'manage' }}" href="{{ url_for('reservations.manage') }}">{{ 'All locations' if current_user.role == 'org_admin' else 'My locations' }}</a></li>
-  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'util' }}" href="{{ url_for('reservations.utilization') }}">Utilization (Q-05)</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'util' }}" href="{{ url_for('reservations.utilization') }}">Utilization</a></li>
   {% endif %}
 </ul>
 {% endmacro %}

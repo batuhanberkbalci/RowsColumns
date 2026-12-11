@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Certification risk (Q-06){% endblock %}
+{% block title %}Certification risk{% endblock %}
 {% block content %}
-<h1 class="h3">Certification risk <small class="text-muted">Q-06</small></h1>
+<h1 class="h3">Certification risk</h1>
 <p>Upcoming reservations on training-required equipment where the member's certificate is missing, revoked
    or expires before the reservation ends — with the member's total penalty points and the last change of the
    certificate from its history (who revoked / shortened / deleted it, and when). Contact these members.</p>
@@ -23,6 +23,4 @@
   {% else %}<tr><td colspan="9" class="text-muted">No reservations at risk.</td></tr>{% endfor %}
   </tbody>
 </table>
-<p class="text-muted small mb-1 mt-4">Query owner: Batuhan Berk Balcı (Q-06)</p>
-<details><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
 {% endblock %}

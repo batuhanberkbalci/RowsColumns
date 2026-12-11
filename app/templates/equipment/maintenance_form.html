@@ -3,7 +3,7 @@
 {% block title %}Schedule maintenance{% endblock %}
 {% block content %}
 <h1 class="h3">Schedule maintenance <small class="text-muted">{{ item.name }}</small></h1>
-<p class="text-muted">The item cannot be booked during the period. Existing reservations that overlap are not cancelled; they are listed afterwards (Q-02).</p>
+<p class="text-muted">The item cannot be booked during the period. Existing reservations that overlap are not cancelled; you will see them right after saving.</p>
 <form method="post" class="row g-3" style="max-width: 760px">
   {{ csrf() }}
   <div class="col-md-4"><label class="form-label">Type *</label>

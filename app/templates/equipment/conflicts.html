@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "equipment/_macros.html" import maintenance_badge %}
-{% block title %}Maintenance conflicts (Q-02){% endblock %}
+{% block title %}Maintenance conflicts{% endblock %}
 {% block content %}
-<h1 class="h3">Reservation conflicts <small class="text-muted">Q-02</small></h1>
+<h1 class="h3">Reservation conflicts</h1>
 <p><strong>{{ rec.equipment_name }}</strong> · {{ rec.type }} · {{ rec.planned_start|dt }} – {{ rec.planned_end|dt }}
    · {{ maintenance_badge(rec.status) }}</p>
 {% if conflicts %}
@@ -22,6 +22,4 @@
   </tbody>
 </table>
 <a href="{{ url_for('equipment.history', equipment_id=rec.equipment_id) }}">&larr; Back to the item</a>
-<p class="text-muted small mb-1">Query owner: Abdullah Khanji (Q-02)</p>
-<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
 {% endblock %}

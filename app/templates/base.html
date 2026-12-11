@@ -35,7 +35,7 @@
               <ul class="dropdown-menu">
                 <li><a class="dropdown-item" href="{{ url_for('members.list_certifications') }}">Certificates</a></li>
                 <li><a class="dropdown-item" href="{{ url_for('members.certification_history') }}">Certificate history</a></li>
-                <li><a class="dropdown-item" href="{{ url_for('members.certification_risk') }}">Certification risk (Q-06)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('members.certification_risk') }}">Certification risk</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{{ url_for('members.list_penalties') }}">Penalties</a></li>
               </ul>
@@ -48,7 +48,7 @@
               <ul class="dropdown-menu">
                 <li><a class="dropdown-item" href="{{ url_for('auth.list_users') }}">Users</a></li>
                 <li><a class="dropdown-item" href="{{ url_for('auth.list_tiers') }}">Membership tiers</a></li>
-                <li><a class="dropdown-item" href="{{ url_for('auth.quota') }}">Weekly quota (Q-03)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('auth.quota') }}">Weekly quota</a></li>
               </ul>
             </li>
           {% endif %}

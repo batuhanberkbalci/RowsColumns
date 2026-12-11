@@ -147,7 +147,7 @@ def test_member_usage_page_shows_only_own_sessions(client, login, world):
 def test_utilization_page(client, login, world):
     login(client, world["manager_a"])
     page = html(client.get("/reservations/utilization"))
-    assert "Q-05" in page and "RANK() OVER" in page and "LAS-1" in page
+    assert "utilization" in page and "LAS-1" in page and "RANK() OVER" not in page
 
 
 def test_admin_delete_reservation_history_is_refused_by_the_database(client, login, world, conn, cur):
@@ -156,7 +156,7 @@ def test_admin_delete_reservation_history_is_refused_by_the_database(client, log
     page = html(client.get("/reservations/manage?all=1"))
     assert f"/reservations/{world['r_m1_past']}/delete" in page
     resp = client.post(f"/reservations/{world['r_m1_past']}/delete", follow_redirects=True)
-    assert "database refuses to delete it" in html(resp)
+    assert "kept as usage history" in html(resp)
     conn.rollback()
     cur.execute("SELECT COUNT(*) AS n FROM reservations WHERE reservation_id = %s", (world["r_m1_past"],))
     assert cur.fetchone()["n"] == 1

@@ -173,7 +173,8 @@ COMMIT → redirect /reservations/` ; check-out with `damaged` → banner linkin
 ## Whole-app evidence
 
 * `python -m pytest -v` — all tests green (screenshot the summary line).
-* Constraint violations a module does not catch become a **400 page naming the constraint** (`app/__init__.py`,
+* Constraint violations a module does not catch become a **400 "change not saved" page** with a plain message;
+  the constraint name is written to the server log (`app/__init__.py`,
   safety net), never a 500 — `tests/test_core.py::test_database_error_safety_net_returns_400_not_500`.
 
 ## Added after the TA meeting (all members can cite these in §2.4 / §3)

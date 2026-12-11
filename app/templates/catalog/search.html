@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Find a free item (Q-01){% endblock %}
+{% block title %}Find a free item{% endblock %}
 {% block content %}
-<h1 class="h3">Q-01 · Find a free item</h1>
+<h1 class="h3">Find a free item</h1>
 <form class="row g-2 my-3" method="get">
   <div class="col-md-3"><label class="form-label small">Start</label>
     <input type="datetime-local" name="start_time" class="form-control" required value="{{ args.get('start_time', '') }}"></div>
@@ -18,7 +18,7 @@
   <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Search</button></div>
 </form>
 {% if searched %}
-<p class="text-muted">{{ results|length }} item(s) free for the whole window (available, no overlapping booking or maintenance, within opening hours and the category's session limit).</p>
+<p class="text-muted">{{ results|length }} item(s) free for the whole time you chose.</p>
 <table class="table table-sm table-striped align-middle">
   <thead><tr><th>Item</th><th>Category</th><th>Location</th><th>Max session</th><th>Training</th><th></th></tr></thead>
   <tbody>
@@ -31,6 +31,4 @@
   </tbody>
 </table>
 {% endif %}
-<p class="text-muted small mb-1">Query owner: İsmail Al Hamdosh (Q-01)</p>
-<details><summary>SQL used</summary><pre class="bg-light p-2 small">{{ sql }}</pre></details>
 {% endblock %}

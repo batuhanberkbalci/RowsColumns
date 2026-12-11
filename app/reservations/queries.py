@@ -426,8 +426,8 @@ def delete_reservation(cur, org_id, reservation_id):
                         (reservation_id,))
     except pg_errors.CheckViolation:
         raise RuleViolation(
-            f"Reservation #{reservation_id} is {res['status'].replace('_', ' ')} and part of the usage history, "
-            "so the database refuses to delete it. Only booked or cancelled reservations can be deleted.")
+            f"Reservation #{reservation_id} is {res['status'].replace('_', ' ')} and is kept as usage history, "
+            "so it cannot be deleted. Only booked or cancelled reservations can be deleted.")
     return cur.fetchone()
 
 

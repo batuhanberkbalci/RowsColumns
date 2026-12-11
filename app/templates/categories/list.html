@@ -8,7 +8,6 @@
     <a class="btn btn-primary" href="{{ url_for('categories.create') }}">New category</a>
   {% endif %}
 </div>
-<p class="text-muted">A category still used by equipment cannot be deleted (foreign key <code>ON DELETE RESTRICT</code>).</p>
 <table class="table table-sm table-striped align-middle">
   <thead><tr><th>Name</th><th>Description</th><th>Max session</th><th>Training</th><th>Maintenance every</th>
     {% if can_manage %}<th></th>{% endif %}</tr></thead>

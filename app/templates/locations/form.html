@@ -24,8 +24,7 @@
         <option value="{{ m.user_id }}" {% if (l.manager_id | string) == (m.user_id | string) %}selected{% endif %}>{{ m.full_name }}</option>
       {% endfor %}
     </select>
-    <div class="form-text">Only active lab managers of your organization can manage a location
-      (checked by the database: <code>fk_locations_manager_same_org</code>, <code>trg_locations_manager_role</code>).</div>
+    <div class="form-text">Only active lab managers of your organization can manage a location.</div>
   </div>
   <button class="btn btn-primary" type="submit">Save</button>
   <a class="btn btn-link" href="{{ url_for('locations.index') }}">Cancel</a>

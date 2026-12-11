@@ -6,8 +6,7 @@
   <h1 class="h3">Certificate history</h1>
   <a class="btn btn-outline-secondary" href="{{ url_for('members.list_certifications') }}">Current certificates</a>
 </div>
-<p class="text-muted">Every grant, renewal, revocation and deletion is logged by the database trigger
-  <code>trg_certification_history</code>, so the earlier state of a certificate is never lost.</p>
+<p class="text-muted">Every grant, renewal, revocation and deletion of a certificate, with who made the change and when.</p>
 <form class="row g-2 my-3" method="get">
   <div class="col-auto"><select name="user_id" class="form-select">
     <option value="">All members</option>

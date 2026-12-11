@@ -7,8 +7,7 @@
     <a class="btn btn-primary" href="{{ url_for('locations.create') }}">New location</a>
   {% endif %}
 </div>
-<p class="text-muted">Opening hours limit when equipment at the location can be booked. A location that still houses
-  equipment cannot be deleted (foreign key <code>ON DELETE RESTRICT</code>).</p>
+<p class="text-muted">Equipment at a location can only be booked during its opening hours.</p>
 <table class="table table-sm table-striped align-middle">
   <thead><tr><th>Name</th><th>Address</th><th>Opening hours</th><th>Lab manager</th>
     {% if current_user.role == 'org_admin' %}<th></th>{% endif %}</tr></thead>

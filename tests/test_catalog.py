@@ -104,7 +104,7 @@ def test_member_catalog_search_and_item(client, login, world):
     assert "LAS-1" in page and "PRN-1" not in page
     s, e = at(world, 5, 10).strftime("%Y-%m-%dT%H:%M"), at(world, 5, 12).strftime("%Y-%m-%dT%H:%M")
     page = client.get(f"/catalog/search?start_time={s}&end_time={e}").get_data(as_text=True)
-    assert "1 item(s) free" in page and "CAM-1" in page and "NOT EXISTS" in page
+    assert "1 item(s) free" in page and "CAM-1" in page and "NOT EXISTS" not in page
     page = client.get(f"/catalog/search?start_time={e}&end_time={s}").get_data(as_text=True)
     assert "after the start" in page
     assert "not a valid date" in client.get("/catalog/search?start_time=x&end_time=y").get_data(as_text=True)

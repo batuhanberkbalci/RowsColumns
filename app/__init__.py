@@ -86,7 +86,8 @@ def create_app(config_class=Config):
     # value too long / out of range) that a module did not catch itself. The transaction is
     # rolled back and the user gets a 400 page naming the rule instead of a 500 error.
     import psycopg2
-    from flask import g
+    import psycopg2.errors
+    from flask import g, request
 
     @app.errorhandler(psycopg2.IntegrityError)
     @app.errorhandler(psycopg2.DataError)
@@ -95,8 +96,21 @@ def create_app(config_class=Config):
         if conn is not None:
             conn.rollback()
         diag = getattr(e, "diag", None)
-        constraint = getattr(diag, "constraint_name", None)
+        constraint = getattr(diag, "constraint_name", None) or ""
         detail = getattr(diag, "message_primary", None) or str(e).splitlines()[0]
-        return render_template("errors/400.html", constraint=constraint, detail=detail), 400
+        # Technical details go to the server log only; the user gets a plain explanation.
+        app.logger.warning("database rule %s rejected %s %s: %s", constraint or type(e).__name__,
+                           request.method, request.path, detail)
+        if constraint.startswith("trg_"):
+            message = detail[:1].upper() + detail[1:] + "."   # our rule triggers raise readable sentences
+        elif isinstance(e, psycopg2.errors.UniqueViolation):
+            message = "Something with these details already exists."
+        elif isinstance(e, psycopg2.errors.ForeignKeyViolation):
+            message = "This record is linked to other records, so the change is not possible."
+        elif isinstance(e, (psycopg2.errors.StringDataRightTruncation, psycopg2.errors.NumericValueOutOfRange)):
+            message = "One of the values is too long or too large."
+        else:
+            message = "One of the values is not allowed."
+        return render_template("errors/400.html", message=message, constraint=constraint), 400
 
     return app

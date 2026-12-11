@@ -157,7 +157,7 @@ def test_schedule_through_flask_lists_conflicts(client, login, world, conn, cur)
         "planned_end": fmt(day5 + timedelta(hours=1)), "technician_id": world["manager_a"], "notes": "Mirror alignment"})
     html = resp.get_data(as_text=True)
     assert resp.status_code == 200 and "1 existing reservation(s) overlap" in html
-    assert "m1@a.test" in html and f"#{world['r_m1_future']}" in html and "Q-02" in html
+    assert "m1@a.test" in html and f"#{world['r_m1_future']}" in html and "SELECT" not in html
     conn.rollback()
     rec = row(cur, "SELECT * FROM maintenance_records WHERE notes = 'Mirror alignment'")
     assert rec["status"] == "planned" and rec["technician_id"] == world["manager_a"]
@@ -227,7 +227,7 @@ def test_history_page_and_due_page(client, login, world, conn, cur):
                    SET checked_in_at = EXCLUDED.checked_in_at, checked_out_at = EXCLUDED.checked_out_at""", (world["r_m1_past"], world["day"](-5), world["day"](-5) + timedelta(hours=2)))
     conn.commit()
     html = client.get("/equipment/due").get_data(as_text=True)
-    assert "LAS-1" in html and "SQL used" in html
+    assert "LAS-1" in html and "SQL used" not in html
     assert "1 item(s) are due for maintenance" in client.get("/equipment/").get_data(as_text=True)
 
 

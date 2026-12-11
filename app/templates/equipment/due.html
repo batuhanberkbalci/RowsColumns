@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Maintenance due (Q-04){% endblock %}
+{% block title %}Maintenance due{% endblock %}
 {% block content %}
-<h1 class="h3">Maintenance due <small class="text-muted">Q-04</small></h1>
+<h1 class="h3">Maintenance due</h1>
 <p>Items whose usage hours since the last completed maintenance exceed the category's maintenance interval.
    Categories without an interval are skipped.</p>
 <table class="table table-sm table-striped">
@@ -18,6 +18,4 @@
   {% else %}<tr><td colspan="7" class="text-muted">Nothing is due.</td></tr>{% endfor %}
   </tbody>
 </table>
-<p class="text-muted small mb-1">Query owner: Abdullah Khanji (Q-04)</p>
-<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
 {% endblock %}

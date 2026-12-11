@@ -260,6 +260,6 @@ def test_tier_crud_through_flask(client, login, world, conn, cur):
 def test_quota_page_shows_sql(client, login, world):
     login(client, world["admin_a"])
     page = html(client.get("/auth/quota"))
-    assert "Q-03" in page and "HAVING" in page
+    assert "weekly limit" in page and "HAVING" not in page
     login(client, world["m1"])
     assert client.get("/auth/quota").status_code == 403

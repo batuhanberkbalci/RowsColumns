@@ -2,7 +2,7 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <h1 class="h3">Shared Workspace Equipment Booking Platform</h1>
-<p class="text-muted">BBF 302E · Team Rows &amp; Columns · Flask + PostgreSQL, raw SQL only.</p>
+<p class="text-muted">Reserve 3D printers, laser cutters, cameras and lab devices of your university, maker space or studio.</p>
 
 {% if overview %}
   <h2 class="h5 mt-4">{{ overview.name }} <span class="badge text-bg-secondary">{{ overview.type.replace('_', ' ') }}</span></h2>
@@ -38,11 +38,10 @@
         <td class="text-nowrap"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('catalog.index', org=o.organization_id) }}">Catalog</a>
           <a class="btn btn-sm btn-outline-primary" href="{{ url_for('auth.register') }}">Register</a></td></tr>
     {% else %}
-      <tr><td colspan="4" class="text-muted">No organizations yet — run <code>python sql/init_db.py --seed</code>.</td></tr>
+      <tr><td colspan="4" class="text-muted">No organizations yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Log in</a>
 {% endif %}
-<p class="mt-4 small"><a href="{{ url_for('main.db_health') }}">Database health check (JSON)</a></p>
 {% endblock %}

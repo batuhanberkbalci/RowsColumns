@@ -87,8 +87,8 @@ The sample data is generated relative to today's date (8 weeks of history, 2 wee
 flask --app run.py run --debug
 ```
 
-Open <http://127.0.0.1:5000>. `http://127.0.0.1:5000/health/db` shows the PostgreSQL version and the
-row count of every table (quick check that the connection works).
+Open <http://127.0.0.1:5000>. For developers, `http://127.0.0.1:5000/health/db` (not linked in the app)
+shows the PostgreSQL version and the row count of every table.
 
 ### 1.7 Run the tests
 
@@ -146,7 +146,7 @@ A new registration is **pending**: logging in is refused until an administrator 
 
 | Task | Where | Rules checked |
 |---|---|---|
-| Find a free item for a time window (Q-01) | **Catalog → Search a free time window** | only available items with no booking / maintenance in the window, inside opening hours and the category's session limit |
+| Find a free item for a time window (Q-01) | **Catalog → Find a free time slot** | only available items with no booking / maintenance in the window, inside opening hours and the category's session limit |
 | Book | **Book** button in the search results, an item page, or **Reservations → New reservation** | see below |
 | See, reschedule, cancel own bookings | **Reservations** | only upcoming bookings that have not started |
 | Own usage sessions | **Reservations → Usage history** | |
@@ -217,7 +217,8 @@ cannot be deleted.
 | Q-05 utilization report with `RANK()` | `/reservations/utilization` | lab manager |
 | Q-06 certification risk | `/members/certifications/risk` | lab manager |
 
-Every report page has a **SQL used** section showing the query and names the query's owner.
+The pages show only the results. For the report, the SQL of each query is in the owner's `queries.py`
+(see `docs/requirements.md` for owners and function names).
 
 ---
 
@@ -240,4 +241,4 @@ Rules are enforced by PostgreSQL itself, so they hold even for SQL typed directl
 | Every certificate change is kept (who, when, what) | trigger `trg_certification_history` → table `certification_history` |
 
 If a request still breaks a database rule, the application rolls the transaction back and shows a
-page naming the violated constraint instead of crashing.
+plain "your change was not saved" page instead of crashing; the technical details go to the server log.

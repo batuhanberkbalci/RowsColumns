@@ -44,7 +44,9 @@ def test_database_error_safety_net_returns_400_not_500(app, client, login, world
         return "unreachable"
 
     resp = client.get("/_test/violate")
-    assert resp.status_code == 400 and b"organizations_type_check" in resp.data
+    page = resp.get_data(as_text=True)
+    assert resp.status_code == 400 and "not saved" in page and "not allowed" in page
+    assert "organizations_type_check" not in page and "violates" not in page   # no technical details for users
 
 
 def test_logged_in_users_see_only_their_own_organization(client, login, world):
@@ -64,3 +66,16 @@ def test_home_dashboard_shows_numbers(client, login, world):
     page = client.get("/").get_data(as_text=True)
     assert "built-in method" not in page and "<function" not in page
     assert 'href="/catalog/">2</a>' in page   # CAM-1 and LAS-1 in org A
+
+
+def test_no_developer_details_on_any_page(client, login, world):
+    """Users never see SQL, constraint names or developer links."""
+    pages = ["/", "/catalog/", "/catalog/search", "/reservations/", "/reservations/manage", "/reservations/utilization",
+             "/equipment/", "/equipment/due", "/locations/", "/categories/", "/auth/users", "/auth/tiers", "/auth/quota",
+             "/members/certifications", "/members/certifications/history", "/members/certifications/risk",
+             "/members/penalties", "/members/me", "/auth/profile"]
+    login(client, world["admin_a"])
+    for url in pages:
+        page = client.get(url).get_data(as_text=True)
+        for marker in ("SQL used", "SELECT ", "ON DELETE", "trg_", "fk_", "Q-0", "health/db", "Query owner"):
+            assert marker not in page, (url, marker)

@@ -59,7 +59,8 @@ Evidence: `tests/test_schema_reservations.py::test_completed_reservation_needs_a
 *(Restrictions must be in the database, not only in the backend.)*
 
 Every rule is now enforced by PostgreSQL; the Flask code checks the same rules first only to give friendly
-messages. A rule a module forgets to catch shows a 400 page naming the constraint, never a 500.
+messages. A rule a module forgets to catch shows a plain "your change was not saved" page (the constraint name
+goes to the server log), never a 500 error.
 
 | Rule | Database object | File |
 |---|---|---|
@@ -141,7 +142,8 @@ Evidence: `tests/test_db_rules.py::test_certificate_history_is_written_by_the_da
 | Q-05 utilization with `RANK()` | Malek Al Soufi | `/reservations/utilization` |
 | Q-06 certification risk | Batuhan Berk Balcı | `/members/certifications/risk` |
 
-Each page shows its SQL and its owner. Also in `docs/requirements.md`.
+Also in `docs/requirements.md`. The SQL of each query is in the owner's `queries.py` (constant `SQL_Q0x_…`
+or the function named above); the pages show only the results, as a real application would.
 
 ### 9. "CRUD operasyonlarının butonları olmalı; silinmemesi gereken bir şeyi silmeye çalışıp hata almalıyız."
 *(Every CRUD operation needs a button; deleting something that must not be deleted should give an error.)*

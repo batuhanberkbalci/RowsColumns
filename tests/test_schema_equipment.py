@@ -102,9 +102,57 @@ def test_maintenance_type_and_status_checks(conn, cur, world):
 
 
 def test_maintenance_cost_cannot_be_negative(conn, cur, world):
+    # 'planned' (no actual_end needed), so only the cost CHECK can reject the row
     s = world["day"](3)
-    expect_error(conn, cur, errors.CheckViolation, INSERT_MAINT,
-                 (world["camera1"], "repair", s, s + timedelta(hours=1), "completed", -1))
+    with pytest.raises(errors.CheckViolation) as exc:
+        cur.execute(INSERT_MAINT, (world["camera1"], "repair", s, s + timedelta(hours=1), "planned", -1))
+    conn.rollback()
+    assert exc.value.diag.constraint_name == "maintenance_records_cost_check"
+
+
+INSERT_MAINT_END = """INSERT INTO maintenance_records (equipment_id, type, planned_start, planned_end, status, actual_end)
+                      VALUES (%s, 'repair', %s, %s, %s, %s)"""
+
+
+@pytest.mark.parametrize("status, with_actual_end", [
+    ("completed", False),     # completed but no actual end
+    ("planned", True),        # not completed but has an actual end
+    ("in_progress", True),
+    ("cancelled", True),
+])
+def test_maintenance_status_and_actual_end_must_agree(conn, cur, world, status, with_actual_end):
+    """M2 feedback (−0.25): a 'completed' record must have actual_end, any other status must not."""
+    s = world["day"](-3)
+    end = s + timedelta(hours=1) if with_actual_end else None
+    with pytest.raises(errors.CheckViolation) as exc:
+        cur.execute(INSERT_MAINT_END, (world["camera1"], s, s + timedelta(hours=2), status, end))
+    conn.rollback()
+    assert exc.value.diag.constraint_name == "chk_maintenance_actual_end"
+
+
+def test_maintenance_status_and_actual_end_valid_combinations(conn, cur, world):
+    s = world["day"](-3)
+    cur.execute(INSERT_MAINT_END, (world["camera1"], s, s + timedelta(hours=2), "completed", s + timedelta(hours=1)))
+    cur.execute(INSERT_MAINT_END, (world["camera1"], s, s + timedelta(hours=2), "cancelled", None))
+    conn.rollback()
+
+
+def test_completing_without_actual_end_is_rejected_by_update(conn, cur, world):
+    s = world["day"](-3)
+    cur.execute(INSERT_MAINT_END + " RETURNING maintenance_id", (world["camera1"], s, s + timedelta(hours=2), "planned", None))
+    mid = cur.fetchone()["maintenance_id"]
+    with pytest.raises(errors.CheckViolation) as exc:
+        cur.execute("UPDATE maintenance_records SET status = 'completed' WHERE maintenance_id = %s", (mid,))
+    conn.rollback()
+    assert exc.value.diag.constraint_name == "chk_maintenance_actual_end"
+
+
+def test_actual_end_cannot_be_before_planned_start(conn, cur, world):
+    s = world["day"](-3)
+    with pytest.raises(errors.CheckViolation) as exc:
+        cur.execute(INSERT_MAINT_END, (world["camera1"], s, s + timedelta(hours=2), "completed", s - timedelta(hours=1)))
+    conn.rollback()
+    assert exc.value.diag.constraint_name == "chk_maintenance_actual_after_start"
 
 
 def test_maintenance_requires_existing_equipment(conn, cur, world):

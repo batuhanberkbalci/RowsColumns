@@ -7,6 +7,7 @@
 <p>
   <a class="btn btn-sm btn-primary" href="{{ url_for('members.grant_certification') }}">Grant certificate</a>
   <a class="btn btn-sm btn-outline-danger" href="{{ url_for('members.create_penalty', user_id=member.user_id) }}">Record penalty</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reservations.usage', user_id=member.user_id) }}">Usage history</a>
 </p>
 <h2 class="h5 mt-3">Certifications</h2>
 <table class="table table-sm table-striped">

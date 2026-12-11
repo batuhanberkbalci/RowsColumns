@@ -15,8 +15,8 @@
 - [x] Sample data: your `LOCATIONS` / `CATEGORIES` lists in `app/seed.py` are now inserted by `sql/seed/catalog.py` (`python sql/init_db.py --reset --seed`)
 
 **What changed when your work was merged with the shared base** (so both run together):
-- `app/auth_stub.py` keeps your interface (`current_user()`, `login_required`, `roles_required`) but now uses
-  the shared Flask-Login user, so log in through **Dev login** (`/dev/login`) like everyone else.
+- `app/auth_stub.py` kept your interface for a while on top of the shared Flask-Login user; in M4 it was removed and your
+  routes use `login_required`, `role_required` and `current_org_id()` directly (`app/auth_utils.py`).
 - Your `db.py`, `config.py`, `__init__.py`, `base.html`, `.env.example` were replaced by the shared ones
   (same `get_db()`; database `equipment_db`; your blueprints are registered in `create_app()`).
 - Every `<form method="post">` in your templates got the CSRF token (`{{ csrf_token() }}`) — CSRF is on globally (NFR-02).
@@ -48,3 +48,10 @@
 ## 5 · Tests — schema (unique name per org, `closing_time > opening_time`, RESTRICT), queries (Q-01 with overlap / maintenance / other-org cases), routes
 
 ## 6 · M3 report rows — see `docs/m3-report-guide.md`
+
+## M4 ✅
+- [x] Normalization (1NF–BCNF) for `locations` and `equipment_categories`: `docs/normalization-ismail.md`, evidence `tests/test_normalization_catalog.py`
+- [x] `app/auth_stub.py` removed; `app/locations/` and `app/categories/` use the shared helpers in `app/auth_utils.py`
+- [x] Stale seed TODOs removed (8 locations, 15 categories reached)
+- [x] Final UI pass: every page of the module checked as guest / member / lab manager / admin (no errors, correct 403/404)
+- [x] Documentation of the module: `docs/m4-ismail.md`; live demo script and viva answers: `docs/demo-ismail.md`

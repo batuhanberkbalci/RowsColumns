@@ -47,14 +47,14 @@ mandatory TA meeting 30.11–04.12.2026). See `docs/milestones.md`.
 Each member also owns their files in `sql/schema/NN_<table>.sql`, `app/templates/<package>/` and
 `tests/test_<package>_*.py`.
 
-İsmail's `app/locations/` and `app/categories/` use a `repository.py` file for their SQL and import
-`current_user()` / `roles_required` from `app/auth_stub.py`, a thin layer over the shared
-Flask-Login setup. Both styles are fine; keep each module consistent with itself.
+İsmail's `app/locations/` and `app/categories/` use a `repository.py` file for their SQL and use `role_required` /
+`current_org_id()` from `app/auth_utils.py` (the shared Flask-Login setup). Both styles are fine; keep each module
+consistent with itself.
 
 **Shared core** (change only when needed, in a separate commit, and tell the team):
 `app/__init__.py`, `app/db.py`, `app/auth_utils.py`, `app/errors.py`, `app/main/`, `app/dev/`,
 `app/templates/base.html`, `config.py`, `sql/init_db.py`, `sql/seed/__init__.py`,
-`sql/seed/common.py`, `tests/conftest.py`, `app/auth_stub.py`. In `base.html`, only edit **your own** nav `<li>` block.
+`sql/seed/common.py`, `tests/conftest.py`. In `base.html`, only edit **your own** nav `<li>` block.
 
 ## Project layout
 

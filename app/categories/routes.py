@@ -1,7 +1,8 @@
 from flask import (Blueprint, abort, flash, redirect, render_template, request, url_for)
+from flask_login import login_required
 from psycopg2 import errors as pg_errors
 
-from app.auth_stub import current_user, login_required, roles_required
+from app.auth_utils import current_org_id, role_required
 from app.db import get_db
 from . import repository as repo
 
@@ -63,15 +64,15 @@ def _render_form(category, errs, editing=False):
 @bp.route("/")
 @login_required
 def index():
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     return render_template("categories/list.html",
                            categories=repo.list_by_org(org_id))
 
 
 @bp.route("/new", methods=["GET", "POST"])
-@roles_required(*MANAGE_ROLES)
+@role_required(*MANAGE_ROLES)
 def create():
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
 
     if request.method == "POST":
         data, errs = _parse_form()
@@ -93,9 +94,9 @@ def create():
 
 
 @bp.route("/<int:category_id>/edit", methods=["GET", "POST"])
-@roles_required(*MANAGE_ROLES)
+@role_required(*MANAGE_ROLES)
 def edit(category_id):
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     category = repo.get(category_id, org_id)
     if category is None:
         abort(404)
@@ -120,9 +121,9 @@ def edit(category_id):
 
 
 @bp.route("/<int:category_id>/delete", methods=["POST"])
-@roles_required(*MANAGE_ROLES)
+@role_required(*MANAGE_ROLES)
 def delete(category_id):
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     db = get_db()
     try:
         if repo.delete(category_id, org_id) == 0:

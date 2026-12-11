@@ -7,7 +7,7 @@ SELECTs (it does not depend on Python objects of another module), so a teammate 
 their module without touching the others.
 
     auth.py          Beytullah   organizations, membership_tiers, users          (dev-size, TODO: grow)
-    catalog.py       İsmail      locations, equipment_categories                 (dev-size, TODO: grow)
+    catalog.py       İsmail      locations, equipment_categories                 (complete)
     equipment.py     Abdullah    equipment, maintenance_records                  (complete)
     reservations.py  Malek       reservations, usage_sessions                    (dev-size, TODO: grow)
     members.py       Batuhan     user_certifications, penalties                  (complete)

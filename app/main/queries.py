@@ -1,6 +1,6 @@
 """SQL for the core pages (home page, DB health check)."""
 
-# Every table of the schema; used by the health check and by tests.
+# Every table of the schema (11 from the M2 design + certification_history); used by the health check and tests.
 TABLES = (
     "organizations",
     "membership_tiers",
@@ -13,6 +13,7 @@ TABLES = (
     "usage_sessions",
     "user_certifications",
     "penalties",
+    "certification_history",
 )
 
 
@@ -42,14 +43,31 @@ def table_row_counts(cur):
 
 
 def list_organizations(cur):
+    """Public list for guests (to register or browse a catalog): names and types only — no data
+    of any organization is shown to outsiders (BR-0)."""
+    cur.execute("SELECT organization_id, name, type, contact_email FROM organizations ORDER BY name")
+    return cur.fetchall()
+
+
+def organization_overview(cur, org_id):
+    """Dashboard of the logged-in user's OWN organization (scalar subqueries, all scoped by org_id)."""
     cur.execute(
         """
         SELECT o.organization_id, o.name, o.type, o.contact_email,
-               COUNT(u.user_id) FILTER (WHERE u.status = 'approved') AS approved_users
+               (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.organization_id
+                                               AND u.status = 'approved' AND u.is_active) AS active_users,
+               (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.organization_id
+                                               AND u.status = 'pending') AS pending_users,
+               (SELECT COUNT(*) FROM locations l WHERE l.organization_id = o.organization_id) AS locations,
+               (SELECT COUNT(*) FROM equipment e JOIN locations l ON l.location_id = e.location_id
+                 WHERE l.organization_id = o.organization_id AND e.status <> 'retired') AS items,
+               (SELECT COUNT(*) FROM reservations r JOIN equipment e ON e.equipment_id = r.equipment_id
+                 JOIN locations l ON l.location_id = e.location_id
+                 WHERE l.organization_id = o.organization_id AND r.status = 'booked'
+                   AND r.start_time::date = CURRENT_DATE) AS bookings_today
         FROM organizations o
-        LEFT JOIN users u ON u.organization_id = o.organization_id
-        GROUP BY o.organization_id
-        ORDER BY o.name
-        """
+        WHERE o.organization_id = %s
+        """,
+        (org_id,),
     )
-    return cur.fetchall()
+    return cur.fetchone()

@@ -60,12 +60,24 @@ def cursor():
         conn.rollback()  # end the read transaction; nothing to commit
 
 
+def _set_acting_user(cur):
+    """Tell the database who is making this change (read by the certification_history trigger).
+
+    set_config(..., true) is local to the transaction, so it never leaks into another request.
+    """
+    from flask_login import current_user
+
+    if current_user and current_user.is_authenticated:
+        cur.execute("SELECT set_config('app.user_id', %s, true)", (str(current_user.user_id),))
+
+
 @contextmanager
 def transaction():
     """Cursor for one write transaction: COMMIT on success, ROLLBACK on any exception."""
     conn = get_db()
     cur = conn.cursor()
     try:
+        _set_acting_user(cur)
         yield cur
         conn.commit()
     except Exception:

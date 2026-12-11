@@ -8,8 +8,10 @@ and sessions only for reservations that started.
 Reservation status and usage_sessions always agree (trg_reservation_session_consistency):
 checked_in <-> open session, completed <-> closed session, every other status -> no session.
 
-Certificates for training-required bookings are created afterwards by sql/seed/members.py
-(Batuhan), which grants each booking member a certificate dated before their first booking.
+Certificates for training-required bookings get their final dates from sql/seed/members.py
+(Batuhan), which dates each booking member's certificate before their first booking. Future bookings
+of training equipment need the certificate already at INSERT time (trg_reservation_rules), so a
+provisional one is inserted just before such a booking.
 """
 from collections import defaultdict
 from datetime import datetime, time, timedelta
@@ -38,7 +40,7 @@ def seed(cur, ctx):
         members = cur.fetchall()
         cur.execute(
             """
-            SELECT e.equipment_id, e.status, c.max_session_hours,
+            SELECT e.equipment_id, e.status, c.max_session_hours, c.category_id, c.requires_training,
                    l.opening_time, l.closing_time, l.manager_id
             FROM equipment e
             JOIN equipment_categories c ON c.category_id = e.category_id
@@ -116,6 +118,17 @@ def seed(cur, ctx):
                 if status != "cancelled":
                     week_hours[(chosen["user_id"], *week)] += duration
 
+                if status == "booked" and item["requires_training"]:
+                    # trg_reservation_rules only accepts a future booking of training equipment from a
+                    # certified member. Provisional certificate; sql/seed/members.py sets its final dates.
+                    cur.execute(
+                        """
+                        INSERT INTO user_certifications (user_id, category_id, granted_at, expires_at, status)
+                        VALUES (%s, %s, %s, NULL, 'active')
+                        ON CONFLICT (user_id, category_id) DO NOTHING
+                        """,
+                        (chosen["user_id"], item["category_id"], today - timedelta(days=30)),
+                    )
                 cur.execute(
                     """
                     INSERT INTO reservations (user_id, equipment_id, start_time, end_time, status, purpose, created_at)

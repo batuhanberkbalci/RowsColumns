@@ -10,7 +10,9 @@ CREATE TABLE membership_tiers (
     max_advance_days        INT         NOT NULL CHECK (max_advance_days > 0),
     description             TEXT,
     is_default              BOOLEAN     NOT NULL DEFAULT FALSE,
-    CONSTRAINT uq_tier_name_per_org UNIQUE (organization_id, name)
+    CONSTRAINT uq_tier_name_per_org UNIQUE (organization_id, name),
+    -- target of the composite FK users (tier_id, organization_id): a user's tier must be of the user's organization
+    CONSTRAINT uq_tier_id_org UNIQUE (tier_id, organization_id)
 );
 
 -- At most one default tier per organization (partial unique index).

@@ -25,6 +25,15 @@ INSERT_SESSION = """INSERT INTO usage_sessions (reservation_id, checked_in_at, c
                     VALUES (%s, %s, %s, %s)"""
 
 
+def certify_and_relax(conn, cur, w, user="m2"):
+    """Booking rules (trg_reservation_rules) run before the exclusion constraint; satisfy them so the
+    test isolates the overlap rule: a laser certificate and generous tier limits."""
+    cur.execute("INSERT INTO user_certifications (user_id, category_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (w[user], w["laser"]))
+    cur.execute("UPDATE membership_tiers SET max_active_reservations = 50, max_hours_per_week = 100")
+    conn.commit()  # survives the rollback after each expected error
+
+
 def immediate(cur):
     """Run the deferred consistency trigger now instead of at COMMIT."""
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
@@ -57,6 +66,7 @@ def test_fk_user_and_equipment(conn, cur, world):
 
 
 def test_exclusion_constraint_blocks_overlapping_active_bookings(conn, cur, world):
+    certify_and_relax(conn, cur, world)
     s = world["day"](5)  # r_m1_future: laser1, day 5, 10:00–12:00, booked
     for start, end in [(s, s + timedelta(hours=2)),                          # identical
                        (s + timedelta(hours=1), s + timedelta(hours=3)),     # overlaps the end
@@ -67,6 +77,7 @@ def test_exclusion_constraint_blocks_overlapping_active_bookings(conn, cur, worl
 
 
 def test_exclusion_allows_back_to_back_other_items_and_inactive_rows(conn, cur, world):
+    certify_and_relax(conn, cur, world)
     s = world["day"](5)
     cur.execute(INSERT_RES, (world["m2"], world["laser1"], s + timedelta(hours=2), s + timedelta(hours=3), "booked"))  # touches end
     cur.execute(INSERT_RES, (world["m2"], world["laser1"], s - timedelta(hours=1), s, "booked"))                       # touches start
@@ -76,6 +87,7 @@ def test_exclusion_allows_back_to_back_other_items_and_inactive_rows(conn, cur, 
 
 
 def test_exclusion_applies_when_a_cancelled_booking_is_reactivated(conn, cur, world):
+    certify_and_relax(conn, cur, world)
     s = world["day"](5)
     cur.execute(INSERT_RES, (world["m2"], world["laser1"], s, s + timedelta(hours=1), "cancelled"))
     rid = cur.fetchone()["reservation_id"]
@@ -116,15 +128,22 @@ def test_equipment_and_user_with_reservations_cannot_be_deleted(conn, cur, world
     expect_error(conn, cur, errors.ForeignKeyViolation, "DELETE FROM users WHERE user_id = %s", (world["m2"],))
 
 
-def test_deleting_a_reservation_cascades_session_and_unlinks_penalty(conn, cur, world):
-    cur.execute("INSERT INTO penalties (user_id, reservation_id, issued_by, reason, points) VALUES (%s, %s, %s, 'late_return', 1)",
-                (world["m1"], world["r_m1_past"], world["manager_a"]))
-    cur.execute("DELETE FROM reservations WHERE reservation_id = %s", (world["r_m1_past"],))
-    immediate(cur)
-    cur.execute("SELECT COUNT(*) AS n FROM usage_sessions WHERE reservation_id = %s", (world["r_m1_past"],))
-    assert cur.fetchone()["n"] == 0
+def test_used_or_missed_reservations_cannot_be_deleted(conn, cur, world):
+    """trg_reservation_keep_history: completed / checked-in / no-show reservations are history."""
+    expect_error(conn, cur, errors.CheckViolation, "DELETE FROM reservations WHERE reservation_id = %s",
+                 (world["r_m1_past"],))
+    cur.execute("UPDATE reservations SET status = 'no_show' WHERE reservation_id = %s", (world["r_m2_camera"],))
+    expect_error(conn, cur, errors.CheckViolation, "DELETE FROM reservations WHERE reservation_id = %s",
+                 (world["r_m2_camera"],))
+
+
+def test_deleting_a_cancelled_reservation_unlinks_its_penalty(conn, cur, world):
+    cur.execute("UPDATE reservations SET status = 'cancelled' WHERE reservation_id = %s", (world["r_m2_camera"],))
+    cur.execute("INSERT INTO penalties (user_id, reservation_id, issued_by, reason, points) VALUES (%s, %s, %s, 'misuse', 1)",
+                (world["m2"], world["r_m2_camera"], world["manager_a"]))
+    cur.execute("DELETE FROM reservations WHERE reservation_id = %s", (world["r_m2_camera"],))
     cur.execute("SELECT reservation_id FROM penalties")
-    assert cur.fetchone()["reservation_id"] is None
+    assert cur.fetchone()["reservation_id"] is None  # ON DELETE SET NULL
 
 
 # -------------------------------------- usage_sessions ------------------------------------

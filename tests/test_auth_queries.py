@@ -104,7 +104,7 @@ def test_q03_quota_report(cur, world):
             %s, %s,
             date_trunc('week', CURRENT_TIMESTAMP) + INTERVAL '1 day 09:00',
             date_trunc('week', CURRENT_TIMESTAMP) + INTERVAL '1 day 18:00',
-            'booked'
+            'completed'   -- a past 9-hour session (inserted directly: no booking rules apply to history)
         )
         """,
         (world["m1"], world["laser1"]),
@@ -114,7 +114,7 @@ def test_q03_quota_report(cur, world):
     assert float(rows[0]["used_hours"]) == 9.0
     assert float(rows[0]["usage_percent"]) == 90.0
 
-def _book_this_week(cur, user_id, equipment_id, day_offset, start_h, end_h, status="booked"):
+def _book_this_week(cur, user_id, equipment_id, day_offset, start_h, end_h, status="completed"):
     cur.execute(
         """INSERT INTO reservations (user_id, equipment_id, start_time, end_time, status)
            VALUES (%s, %s, date_trunc('week', CURRENT_TIMESTAMP) + make_interval(days => %s, hours => %s),

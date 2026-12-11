@@ -4,7 +4,7 @@
 def test_health_check_returns_counts_for_all_tables(client, world):
     data = client.get("/health/db").get_json()
     assert data["status"] == "ok" and "PostgreSQL" in data["postgres_version"]
-    assert len(data["row_counts"]) == 11
+    assert len(data["row_counts"]) == 12
     assert data["row_counts"]["organizations"] == 2
 
 
@@ -45,3 +45,14 @@ def test_database_error_safety_net_returns_400_not_500(app, client, login, world
 
     resp = client.get("/_test/violate")
     assert resp.status_code == 400 and b"organizations_type_check" in resp.data
+
+
+def test_logged_in_users_see_only_their_own_organization(client, login, world):
+    page = client.get("/").get_data(as_text=True)                      # guest: names to register
+    assert "Org A" in page and "Org B" in page
+    login(client, world["m1"])
+    page = client.get("/").get_data(as_text=True)
+    assert "Org A" in page and "Org B" not in page
+    login(client, world["admin_b"])
+    page = client.get("/").get_data(as_text=True)
+    assert "Org B" in page and "Org A" not in page

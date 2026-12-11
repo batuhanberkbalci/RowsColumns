@@ -1,3 +1,5 @@
+-- Table 5: equipment_categories
+-- Owner: İsmail Al Hamdosh (FR-05)          Source: Milestone 2, Section 6, Table 5
 CREATE TABLE IF NOT EXISTS equipment_categories (
     category_id                SERIAL PRIMARY KEY,
     organization_id            INT NOT NULL

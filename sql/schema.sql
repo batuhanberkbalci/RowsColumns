@@ -14,3 +14,5 @@
 \ir schema/09_usage_sessions.sql
 \ir schema/10_user_certifications.sql
 \ir schema/11_penalties.sql
+\ir schema/12_certification_history.sql
+\ir schema/13_integrity_rules.sql

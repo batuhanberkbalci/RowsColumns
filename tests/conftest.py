@@ -127,6 +127,13 @@ def world(conn):
                        VALUES (%s, %s, %s, %s, %s)""",
                        (user_id, eq, start, start + timedelta(hours=hours), status))["reservation_id"]
 
+    # trg_reservation_rules requires a valid certificate to BOOK training equipment (laser); m1 and m2
+    # get one for the bookings below, which is then removed again: the tests start with no certificates
+    # (that state is what Q-06 reports as "missing").
+    for uid in (w["m1"], w["m2"]):
+        cur.execute("INSERT INTO user_certifications (user_id, category_id) VALUES (%s, %s)", (uid, w["laser"]))
+    cur.execute("INSERT INTO user_certifications (user_id, category_id) VALUES (%s, %s)", (w["mb"], w["printer_b"]))
+
     day = lambda d: datetime.combine(w["today"] + timedelta(days=d), datetime.min.time()) + timedelta(hours=10)  # noqa: E731
     w["r_m1_past"] = reservation(w["m1"], w["laser1"], day(-5), status="completed")
     w["r_m1_future"] = reservation(w["m1"], w["laser1"], day(5))
@@ -138,6 +145,8 @@ def world(conn):
                    return_condition) VALUES (%s, %s, %s, %s, 'good')""",
                 (w["r_m1_past"], w["manager_a"], day(-5), day(-5) + timedelta(hours=2)))
     w["day"] = day
+    cur.execute("DELETE FROM user_certifications")
+    cur.execute("DELETE FROM certification_history")
     conn.commit()
     cur.close()
     return w

@@ -38,10 +38,26 @@ def _grant_from_bookings(cur, ctx):
             """
             INSERT INTO user_certifications (user_id, category_id, granted_at, expires_at, status)
             VALUES (%s, %s, %s, %s, 'active')
+            ON CONFLICT (user_id, category_id) DO UPDATE           -- provisional one from the reservations seed
+            SET granted_at = EXCLUDED.granted_at, expires_at = EXCLUDED.expires_at, status = 'active'
             """,
             (row["user_id"], row["category_id"], granted, expires),
         )
         n += 1
+    # The history trigger logged the provisional + final versions at seed time; replace them with one
+    # 'granted' event per certificate, dated on its grant day, so the history reads like real use.
+    cur.execute("DELETE FROM certification_history")
+    cur.execute(
+        """
+        INSERT INTO certification_history (user_id, category_id, action, granted_at, expires_at, status,
+                                           changed_by, changed_at)
+        SELECT uc.user_id, uc.category_id, 'granted', uc.granted_at, uc.expires_at, uc.status,
+               (SELECT s.user_id FROM users s JOIN users m ON m.organization_id = s.organization_id
+                 WHERE m.user_id = uc.user_id AND s.role = 'lab_manager' ORDER BY s.user_id LIMIT 1),
+               uc.granted_at + TIME '10:00'
+        FROM user_certifications uc
+        """
+    )
     return n
 
 

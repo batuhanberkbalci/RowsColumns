@@ -18,10 +18,10 @@ def expect_error(conn, cur, exc, sql, params):
     conn.rollback()
 
 
-def test_all_eleven_tables_exist(cur, db_url):
+def test_all_twelve_tables_exist(cur, db_url):
     cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
     assert {r["table_name"] for r in cur.fetchall()} >= set(TABLES)
-    assert len(TABLES) == 11
+    assert len(TABLES) == 12  # 11 from the M2 design + certification_history
 
 
 # ------------------------------- user_certifications -------------------------------------

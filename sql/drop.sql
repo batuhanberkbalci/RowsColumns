@@ -1,4 +1,5 @@
 -- Drops every table (reverse dependency order). Used by sql/init_db.py --reset.
+DROP TABLE IF EXISTS certification_history CASCADE;
 DROP TABLE IF EXISTS penalties CASCADE;
 DROP TABLE IF EXISTS user_certifications CASCADE;
 DROP TABLE IF EXISTS usage_sessions CASCADE;
@@ -11,3 +12,13 @@ DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS membership_tiers CASCADE;
 DROP TABLE IF EXISTS organizations CASCADE;
 DROP FUNCTION IF EXISTS check_reservation_session_consistency() CASCADE;
+DROP FUNCTION IF EXISTS log_certification_change() CASCADE;
+DROP FUNCTION IF EXISTS check_location_manager() CASCADE;
+DROP FUNCTION IF EXISTS check_equipment_same_org() CASCADE;
+DROP FUNCTION IF EXISTS check_maintenance_technician() CASCADE;
+DROP FUNCTION IF EXISTS check_reservation_rules() CASCADE;
+DROP FUNCTION IF EXISTS check_session_staff() CASCADE;
+DROP FUNCTION IF EXISTS check_certification_rules() CASCADE;
+DROP FUNCTION IF EXISTS check_penalty_rules() CASCADE;
+DROP FUNCTION IF EXISTS raise_rule(TEXT, TEXT) CASCADE;
+DROP FUNCTION IF EXISTS keep_reservation_history() CASCADE;

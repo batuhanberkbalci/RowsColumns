@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "reservations/_macros.html" import status_badge, post, nav with context %}
+{% block title %}Reservations at my locations{% endblock %}
+{% block content %}
+{{ nav('manage') }}
+<h1 class="h3">Reservations · {{ 'all locations' if current_user.role == 'org_admin' else 'locations I manage' }}</h1>
+{% if suggestion %}
+  <div class="alert alert-warning">
+    The item was {{ 'returned damaged' if suggestion.reason == 'damage' else 'returned late' }}.
+    <a class="alert-link" href="{{ url_for('members.create_penalty', user_id=suggestion.user_id, reservation_id=suggestion.reservation_id, reason=suggestion.reason) }}">Record a penalty</a>
+  </div>
+{% endif %}
+<form class="row g-2 my-3" method="get">
+  <div class="col-auto"><input type="date" name="day" class="form-control" value="{{ day.isoformat() if day else '' }}"></div>
+  <div class="col-auto">
+    <select name="status" class="form-select">
+      <option value="">Any status</option>
+      {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button>
+    <a class="btn btn-link" href="{{ url_for('reservations.manage', day=now.date().isoformat()) }}">Today</a></div>
+</form>
+{% set here = request.full_path %}
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>#</th><th>Member</th><th>Item</th><th>Location</th><th>Start</th><th>End</th><th>Status</th><th>In / out</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.reservation_id }}</td><td>{{ r.full_name }}</td><td>{{ r.equipment_name }}</td><td>{{ r.location_name }}</td>
+      <td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td><td>{{ status_badge(r.status) }}</td>
+      <td class="small">{{ r.checked_in_at|dt if r.checked_in_at else '' }}{% if r.checked_out_at %} → {{ r.checked_out_at|dt }} ({{ r.return_condition }}){% endif %}</td>
+      <td class="text-nowrap">
+        {% if r.status == 'booked' %}
+          {% if r.start_time - early <= now < r.end_time %}{{ post('reservations.check_in', r.reservation_id, 'Check in', 'btn-success', next=here) }}{% endif %}
+          {% if r.start_time + grace <= now %}{{ post('reservations.no_show', r.reservation_id, 'No-show', 'btn-outline-danger', 'Mark as no-show?', next=here) }}{% endif %}
+          {% if r.start_time > now %}{{ post('reservations.cancel', r.reservation_id, 'Cancel', 'btn-outline-secondary', 'Cancel this reservation?', next=here) }}{% endif %}
+        {% elif r.status == 'checked_in' %}
+          <a class="btn btn-sm btn-primary" href="{{ url_for('reservations.check_out', reservation_id=r.reservation_id) }}">Check out</a>
+        {% endif %}
+      </td></tr>
+  {% else %}<tr><td colspan="9" class="text-muted">No reservations match.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "reservations/_macros.html" import nav with context %}
+{% block title %}Utilization (Q-05){% endblock %}
+{% block content %}
+{{ nav('util') }}
+<h1 class="h3">Q-05 · Utilization in the last 30 days</h1>
+<p class="text-muted">Finished reservations (completed or no-show) per item, hours actually used, no-show rate, and the item's rank inside its category by usage hours.</p>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Category</th><th>Rank</th><th>Item</th><th>Reservations</th><th>No-shows</th><th>No-show rate</th><th>Hours used</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.category_name }}</td><td>{{ r.category_rank }}</td><td>{{ r.equipment_name }}</td><td>{{ r.total_reservations }}</td>
+      <td>{{ r.no_shows }}</td><td>{{ r.no_show_rate }} %</td><td>{{ r.usage_hours }}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted">No equipment.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<details><summary>SQL used</summary><pre class="bg-light p-2 small">{{ sql }}</pre></details>
+{% endblock %}

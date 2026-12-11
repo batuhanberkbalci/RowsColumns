@@ -1,11 +1,12 @@
 """Seed: reservations, usage_sessions — owner: Malek Al Soufi.
 
-STATUS: dev-size placeholder data (~4 weeks of history + 2 weeks ahead, at most one booking per
-item per day). It already respects: no overlaps, no booking inside maintenance periods, opening
+Milestone 2 targets (Section 7): ~1,000 reservations, ~700 usage sessions — 8 weeks of history and
+2 weeks ahead, up to two bookings per item per day (morning / afternoon half of the opening hours).
+It respects: no overlaps, no booking inside maintenance periods, opening
 hours, category max_session_hours, tier limits (active bookings, weekly hours, advance days),
 and sessions only for reservations that started.
-TODO(Malek): grow to the Milestone 2 targets (~1,000 reservations, ~700 usage sessions), e.g. by
-allowing several slots per item per day and a longer history.
+Reservation status and usage_sessions always agree (trg_reservation_session_consistency):
+checked_in <-> open session, completed <-> closed session, every other status -> no session.
 
 Certificates for training-required bookings are created afterwards by sql/seed/members.py
 (Batuhan), which grants each booking member a certificate dated before their first booking.
@@ -13,8 +14,8 @@ Certificates for training-required bookings are created afterwards by sql/seed/m
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
-DAYS_BACK, DAYS_AHEAD = 28, 13
-BOOKING_CHANCE = 0.35
+DAYS_BACK, DAYS_AHEAD = 56, 13
+BOOKING_CHANCE = 0.14  # per item, per day, per half-day slot
 
 
 def seed(cur, ctx):
@@ -66,17 +67,20 @@ def seed(cur, ctx):
         week_hours = defaultdict(int)   # (user, iso year, iso week) -> booked hours
 
         for item in items:
-            for d in range(-DAYS_BACK, DAYS_AHEAD + 1):
+            # whole hours inside opening time (an 08:30 opening -> first slot 09:00); the day is split
+            # into a morning and an afternoon half so two bookings of one item never overlap
+            open_h = item["opening_time"].hour + (1 if item["opening_time"].minute else 0)
+            close_h = item["closing_time"].hour
+            mid_h = (open_h + close_h) // 2
+            for d, half in ((d, h) for d in range(-DAYS_BACK, DAYS_AHEAD + 1) for h in (0, 1)):
                 if item["status"] == "out_of_service" and d >= 0:
                     continue
                 if rng.random() > BOOKING_CHANCE:
                     continue
                 day = today + timedelta(days=d)
-                duration = rng.randint(1, min(3, item["max_session_hours"]))
-                # whole hours inside opening time (an 08:30 opening -> first slot 09:00)
-                open_h = item["opening_time"].hour + (1 if item["opening_time"].minute else 0)
-                close_h = item["closing_time"].hour
-                start = datetime.combine(day, time(rng.randint(open_h, close_h - duration)))
+                lo, hi = (open_h, mid_h) if half == 0 else (mid_h, close_h)
+                duration = rng.randint(1, min(3, item["max_session_hours"], hi - lo))
+                start = datetime.combine(day, time(rng.randint(lo, hi - duration)))
                 end = start + timedelta(hours=duration)
                 if any(s < end and e > start for s, e in maintenance[item["equipment_id"]]):
                     continue  # BR-4

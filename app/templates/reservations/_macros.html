@@ -1,0 +1,24 @@
+{% macro status_badge(s) -%}
+  {%- set cls = {'booked': 'primary', 'checked_in': 'info', 'completed': 'success', 'cancelled': 'secondary', 'no_show': 'danger'}[s] -%}
+  <span class="badge text-bg-{{ cls }}">{{ s.replace('_', ' ') }}</span>
+{%- endmacro %}
+
+{% macro post(endpoint, reservation_id, label, cls, confirm=None, next=None) -%}
+  <form method="post" action="{{ url_for(endpoint, reservation_id=reservation_id) }}" class="d-inline"
+        {% if confirm %}onsubmit="return confirm('{{ confirm }}');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="btn btn-sm {{ cls }}">{{ label }}</button>
+  </form>
+{%- endmacro %}
+
+{% macro nav(active) %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'my' }}" href="{{ url_for('reservations.index') }}">My reservations</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'usage' }}" href="{{ url_for('reservations.usage') }}">Usage history</a></li>
+  {% if current_user.is_staff %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'manage' }}" href="{{ url_for('reservations.manage') }}">{{ 'All locations' if current_user.role == 'org_admin' else 'My locations' }}</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if active == 'util' }}" href="{{ url_for('reservations.utilization') }}">Utilization (Q-05)</a></li>
+  {% endif %}
+</ul>
+{% endmacro %}

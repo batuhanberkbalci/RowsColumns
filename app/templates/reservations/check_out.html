@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Check out{% endblock %}
+{% block content %}
+<h1 class="h3">Check out reservation #{{ res.reservation_id }}</h1>
+<p>{{ res.full_name }} · {{ res.equipment_name }} ({{ res.serial_no }}) · booked {{ res.start_time|dt }}–{{ res.end_time|dt }} ·
+   checked in {{ res.checked_in_at|dt }}</p>
+<form method="post" class="col-md-5">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Returned condition</label>
+    <select name="return_condition" class="form-select" required>
+      {% for c in conditions %}<option value="{{ c }}">{{ c.replace('_', ' ') }}</option>{% endfor %}
+    </select></div>
+  <div class="mb-3"><label class="form-label">Notes</label>
+    <textarea name="notes" class="form-control" rows="2"></textarea></div>
+  <button class="btn btn-primary">Check out now</button>
+  <a class="btn btn-link" href="{{ url_for('reservations.manage') }}">Cancel</a>
+</form>
+{% endblock %}

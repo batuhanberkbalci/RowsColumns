@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "reservations/_macros.html" import nav with context %}
+{% block title %}Usage history{% endblock %}
+{% block content %}
+{{ nav('usage') }}
+<h1 class="h3">Usage history{{ '' if staff else ' · my sessions' }}</h1>
+<form class="row g-2 my-3" method="get">
+  {% if staff %}
+  <div class="col-auto"><select name="user_id" class="form-select">
+    <option value="">All users</option>
+    {% for u in users %}<option value="{{ u.user_id }}" {{ 'selected' if selected_user == u.user_id }}>{{ u.full_name }}</option>{% endfor %}
+  </select></div>
+  {% endif %}
+  <div class="col-auto"><select name="equipment_id" class="form-select">
+    <option value="">All items</option>
+    {% for i in items %}<option value="{{ i.equipment_id }}" {{ 'selected' if selected_item == i.equipment_id }}>{{ i.name }} ({{ i.serial_no }})</option>{% endfor %}
+  </select></div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Reservation</th><th>Member</th><th>Item</th><th>Booked</th><th>Checked in</th><th>Checked out</th><th>Hours</th><th>Returned</th><th>By</th></tr></thead>
+  <tbody>
+  {% for s in rows %}
+    <tr><td>#{{ s.reservation_id }}</td><td>{{ s.full_name }}</td><td>{{ s.equipment_name }}</td>
+      <td>{{ s.start_time|dt }}–{{ s.end_time.strftime('%H:%M') }}</td><td>{{ s.checked_in_at|dt }}</td>
+      <td>{{ s.checked_out_at|dt }}{% if s.late %} <span class="badge text-bg-warning">late</span>{% endif %}</td>
+      <td>{{ s.hours_used if s.hours_used is not none else 'in use' }}</td><td>{{ s.return_condition or '—' }}</td><td>{{ s.checked_in_by_name or '—' }}</td></tr>
+  {% else %}<tr><td colspan="9" class="text-muted">No usage sessions.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

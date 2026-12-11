@@ -78,7 +78,7 @@ Useful pages: `/health/db` (JSON: DB version + row count per table) · `/catalog
 ## Tests
 
 ```bash
-python -m pytest -q        # 331 tests: constraints, database rules, concurrency, routes, seed consistency
+python -m pytest -q        # 348 tests: constraints, database rules, concurrency, routes, seed consistency
 ```
 
 Runs against the real PostgreSQL database in `TEST_DATABASE_URL` (its tables are dropped and

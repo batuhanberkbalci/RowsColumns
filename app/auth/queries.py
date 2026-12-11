@@ -1,6 +1,7 @@
 """All SQL of the auth module — owner: Beytullah Kaan Baba.
 
 Tables: organizations (read; rows come from the seed), users, membership_tiers.
+Complex query: Q-03 (weekly quota report).
 Every function takes a psycopg2 cursor (RealDictCursor) as its first argument and uses
 parameterized SQL only (NFR-02). Functions that write raise RuleViolation on a business-rule
 failure; callers run them inside app.db.transaction() so the transaction is rolled back.

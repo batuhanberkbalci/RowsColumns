@@ -14,10 +14,11 @@
     POST     /auth/users/<id>/delete        admin (only without history, FK RESTRICT)          FR-02
     GET      /auth/tiers                    admin: membership tiers                            FR-03
     GET/POST /auth/tiers/new, /auth/tiers/<id>/edit, POST /auth/tiers/<id>/delete             FR-03
-    GET      /auth/quota                    Q-03 members above 80 % of their weekly hours      FR-03
+    GET      /auth/quota                    staff: Q-03 members above 80 % of weekly hours    FR-03
 
 Role rules: guests -> register/login; any logged-in user -> profile/password;
-org_admin only -> users, tiers, quota report (others get 403, other organizations' ids 404).
+org_admin only -> users, tiers; org_admin and lab_manager -> quota report (Q-03)
+(others get 403, other organizations' ids 404).
 """
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user

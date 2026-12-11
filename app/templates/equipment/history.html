@@ -10,6 +10,7 @@
   </div>
   <div class="text-nowrap">
     <a class="btn btn-outline-primary" href="{{ url_for('equipment.edit', equipment_id=item.equipment_id) }}">Edit</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('reservations.usage', equipment_id=item.equipment_id) }}">Usage history</a>
     {% if current_user.role == 'lab_manager' and item.status != 'retired' %}
       <a class="btn btn-warning" href="{{ url_for('equipment.schedule', equipment_id=item.equipment_id) }}">Schedule maintenance</a>
     {% endif %}

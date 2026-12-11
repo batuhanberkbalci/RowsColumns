@@ -170,10 +170,10 @@ Evidence: `tests/test_auth_routes.py::test_delete_user_with_history_is_refused_�
 
 ### Milestone 2 written feedback (for completeness)
 
-| Deduction | Fix |
-|---|---|
-| No row lock / exclusion constraint for overlapping bookings (−0.5) | §1 |
-| `reservations.status` duplicates `usage_sessions` (−0.5) | §3 |
-| No CHECK between maintenance status and `actual_end` (−0.25) | `chk_maintenance_actual_end` |
-| CRUD plan missing role/tier change, maintenance history, usage histories (−0.5) | §6 |
-| Query owners not stated | §8 |
+| Deduction | Fix | Automated proof (pytest) |
+|---|---|---|
+| No row lock / exclusion constraint for overlapping bookings (−0.5) | §1 | `test_schema_reservations.py::test_concurrent_overlapping_inserts_only_one_commits`, `test_reservations_queries.py::test_concurrent_bookings_of_one_slot_only_one_succeeds` |
+| `reservations.status` duplicates `usage_sessions` (−0.5) | §3 | `test_schema_reservations.py::test_completed_reservation_needs_a_closed_session` and the following session tests |
+| No CHECK between maintenance status and `actual_end` (−0.25) | `chk_maintenance_actual_end` | `test_schema_equipment.py::test_maintenance_status_and_actual_end_must_agree` (all four statuses), `test_completing_without_actual_end_is_rejected_by_update` |
+| CRUD plan missing role/tier change, maintenance history, usage histories (−0.5) | §6; "Usage history" buttons on the item and member pages | `test_ta_feedback.py::test_usage_history_filters_per_member_and_per_item`, `test_role_tier_and_maintenance_history_reachable` |
+| Query owners not stated | §8 | `test_ta_feedback.py::test_each_complex_query_names_its_owner` |

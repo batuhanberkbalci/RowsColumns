@@ -20,18 +20,22 @@ equipment, tiers and rules are kept separate. All database access is **raw SQL t
 
 | Part | Status |
 |---|---|
-| Schema — all 11 tables, keys, constraints, indexes | ✅ |
-| Sample data — consistent dev-size seed for every table | ✅ (owners grow to M2 targets) |
+| Schema — all 11 tables, keys, constraints, indexes, exclusion constraint, consistency trigger | ✅ |
+| Sample data — M2 targets (108 users, 60 items, ~1,050 reservations, ~700 sessions), all rules respected | ✅ |
 | Flask app, psycopg2 connection, blueprints, `/health/db` | ✅ |
+| Auth, registration, users, tiers (FR-01–03) + Q-03 | ✅ |
+| Locations, categories, catalog (FR-04–06) + Q-01 | ✅ |
+| Equipment & maintenance (FR-07–09) + Q-02, Q-04 | ✅ |
+| Reservations, check-in/out, usage (FR-10–12) + Q-05 | ✅ |
 | Certifications & penalties (FR-13–15) + Q-06 | ✅ |
-| Auth / registration (FR-01–03) | 🚧 temporary dev login in place |
-| Locations and categories (FR-04, FR-05) | ✅ |
-| Catalog, equipment, reservations (FR-06–12) | 🚧 |
+
+**Full setup and usage instructions (every role, every page, troubleshooting): [`docs/user-guide.md`](docs/user-guide.md).**
 
 ## Requirements
 
 - Python 3.10+
-- PostgreSQL 16 (local install, `psql` and `createdb` on your PATH)
+- PostgreSQL 16 (local install, `psql` and `createdb` on your PATH; the standard `btree_gist`
+  extension is created by the schema)
 
 ## Setup
 
@@ -55,9 +59,9 @@ With psql instead: `psql "$DATABASE_URL" -f sql/schema.sql`.
 
 ## Trying it out
 
-Until the real login (FR-01) is merged, click **Dev login** in the navbar and choose any seeded
-user (enabled by `DEV_LOGIN=1` in `.env`; pending/rejected accounts are refused). All seeded
-accounts use the password `demo1234`.
+Log in at `/auth/login` with a seeded account below; every seeded account uses the password
+`demo1234`. (`DEV_LOGIN=1` in `.env` additionally enables the temporary "log in as" page `/dev/login`;
+keep it `0` for the demo.)
 
 | Organization | Admin | Lab manager | Member |
 |---|---|---|---|
@@ -65,14 +69,15 @@ accounts use the password `demo1234`.
 | Kadıköy Makers | `admin@makers.demo` | `manager1@makers.demo` | `member1@makers.demo` |
 | Galata Creative Studio | `admin@studio.demo` | `manager1@studio.demo` | `member1@studio.demo` |
 
-Useful pages: `/health/db` (JSON: DB version + row count per table) ·
-`/members/me` · `/members/certifications` · `/members/penalties` · `/members/certifications/risk` (Q-06).
+Useful pages: `/health/db` (JSON: DB version + row count per table) · `/catalog/search` (Q-01) ·
+`/equipment/maintenance/<id>/conflicts` (Q-02) · `/auth/quota` (Q-03) · `/equipment/due` (Q-04) ·
+`/reservations/utilization` (Q-05) · `/members/certifications/risk` (Q-06) · `/reservations/manage` (check-in/out).
 `flask --app run.py routes` lists every route.
 
 ## Tests
 
 ```bash
-python -m pytest -q
+python -m pytest -q        # 283 tests: constraints, business rules, concurrency, routes, seed consistency
 ```
 
 Runs against the real PostgreSQL database in `TEST_DATABASE_URL` (its tables are dropped and
@@ -84,7 +89,7 @@ re-created; the suite refuses to run on a database whose name lacks `test`). See
 app/            Flask app: core (db.py, auth_utils.py, main/, dev/) + one blueprint per member
 sql/schema/     one CREATE TABLE file per table (FK order);  sql/init_db.py, sql/seed/
 tests/          pytest suite
-docs/           requirements, schema, architecture, testing, M3 report guide, per-member tasks
+docs/           user guide, requirements, schema, architecture, testing, M3 report guide, per-member tasks
 docs/contributing.md   team rules, module ownership, coding conventions
 ```
 

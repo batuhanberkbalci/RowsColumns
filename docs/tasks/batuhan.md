@@ -21,9 +21,9 @@
 
 ## Remaining
 - [ ] TA meeting: demo `/members/*`, run `pytest -v tests/test_schema_members.py` for constraint evidence
-- [ ] When Malek's check-out exists: link "record penalty" from check-out (pre-fill already supported via `?user_id=&reservation_id=`)
-- [ ] When Beytullah's user list exists: show `total_penalty_points` there (offer the function, he adds the column)
+- [x] Check-out with a damaged or late return links to the pre-filled penalty form (`/reservations/manage` banner)
+- [x] `/auth/users` shows each user's penalty points (`total_penalty_points`)
 - [ ] Keep `docs/` in sync as teammates finish; review that every module has tests (NFR-06)
-- [ ] Expand seed checks in `tests/test_seed_consistency.py` as others grow their seed
+- [x] Seed checks in `tests/test_seed_consistency.py` cover the grown auth + reservations seed
 - [ ] M3 report: my rows are prepared in `docs/m3-report-guide.md`; take screenshots (`/members/certifications`, `/members/penalties`, `/members/certifications/risk`, `/health/db`, pytest output)
 - [ ] M4: normalization argument for my tables; final README; remove `app/dev/` once real login exists

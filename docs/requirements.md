@@ -81,32 +81,35 @@ the free-time-window search and booking are only for approved members.
 
 | Operation | CRUD | Role | Tables | FR | Owner |
 |---|---|---|---|---|---|
-| Register for an organization | C | Guest | users | FR-01 | Beytullah |
-| Approve / reject registration | U | Admin | users, membership_tiers | FR-01/02 | Beytullah |
-| Edit profile / password | U | Member | users | FR-02 | Beytullah |
-| Deactivate / delete user | U/D | Admin | users | FR-02 | Beytullah |
-| Manage tiers | CRUD | Admin | membership_tiers | FR-03 | Beytullah |
+| Register for an organization | C | Guest | users | FR-01 | Beytullah ✅ |
+| Approve / reject registration | U | Admin | users, membership_tiers | FR-01/02 | Beytullah ✅ |
+| Edit profile / password | U | Member | users | FR-02 | Beytullah ✅ |
+| Change a user's role or tier (M2 feedback) | U | Admin | users, membership_tiers | FR-02 | Beytullah ✅ |
+| Deactivate / delete user | U/D | Admin | users | FR-02 | Beytullah ✅ |
+| Manage tiers | CRUD | Admin | membership_tiers | FR-03 | Beytullah ✅ |
 | Manage locations | CRUD | Admin | locations | FR-04 | İsmail ✅ |
 | Manage categories | CRUD | Admin, Lab Mgr | equipment_categories | FR-05 | İsmail ✅ |
-| Browse / search catalog | R | Guest, Member | equipment, categories, locations, reservations, maintenance | FR-06 | İsmail |
+| Browse / search catalog | R | Guest, Member | equipment, categories, locations, reservations, maintenance | FR-06 | İsmail ✅ |
 | Add / edit / retire / delete equipment | CUD | Lab Mgr, Admin | equipment | FR-07 | Abdullah ✅ |
 | Schedule / complete / cancel maintenance | CU | Lab Mgr | maintenance_records | FR-08/09 | Abdullah ✅ |
-| Make reservation | C | Member | reservations (+ reads) | FR-10 | Malek |
-| View / reschedule / cancel reservations | RU | Member, Lab Mgr | reservations | FR-11 | Malek |
-| Check in / out | CU | Lab Mgr | usage_sessions, reservations | FR-12 | Malek |
+| View an item's maintenance history (M2 feedback) | R | Lab Mgr, Admin | maintenance_records | FR-09 | Abdullah ✅ |
+| Make reservation | C | Member | reservations (+ reads) | FR-10 | Malek ✅ |
+| View / reschedule / cancel reservations | RU | Member, Lab Mgr | reservations | FR-11 | Malek ✅ |
+| Check in / out, mark no-show | CU | Lab Mgr | usage_sessions, reservations | FR-12 | Malek ✅ |
+| Usage history per user and per item (M2 feedback) | R | Lab Mgr, Member | usage_sessions, reservations | FR-12 | Malek ✅ |
 | Grant / renew / revoke (admin: delete) certification | CRUD | Lab Mgr, Admin | user_certifications | FR-13 | Batuhan ✅ |
 | Record / edit / remove penalty | CRUD | Lab Mgr, Admin | penalties | FR-14 | Batuhan ✅ |
 | View own certifications and penalties | R | Member, Lab Mgr | user_certifications, penalties | FR-15 | Batuhan ✅ |
 
 ## Complex queries (M2 section 9) — shown in the UI in Milestone 4
 
-Owners follow the FR owners (the M1 internal plan). **Confirm this split in the team.**
+Each query has one owner (M2 feedback: state the owner of each query in M3).
 
 | ID | Purpose | Techniques | FR | Owner | Function | Status |
 |---|---|---|---|---|---|---|
-| Q-01 | Availability search: free items of a category/location in a time window | JOINs + two `NOT EXISTS` (overlapping reservations, maintenance) | FR-06, FR-10 | İsmail | `catalog.queries.availability_search` | TODO |
+| Q-01 | Availability search: free items of a category/location in a time window | JOINs + two `NOT EXISTS` (overlapping reservations, maintenance) | FR-06, FR-10 | İsmail | `catalog.queries.availability_search` | ✅ `/catalog/search` |
 | Q-02 | Maintenance conflicts: reservations overlapping a new maintenance period | JOIN + interval-overlap condition | FR-08 | Abdullah | `equipment.queries.conflicting_reservations` | ✅ `/equipment/maintenance/<id>/conflicts` |
-| Q-03 | Quota check: members above 80% of weekly hours | JOIN, SUM of `EXTRACT(EPOCH …)`, GROUP BY, HAVING | FR-03, FR-10 | Beytullah | `auth.queries.quota_report` | TODO |
+| Q-03 | Quota check: members above 80% of weekly hours | JOIN, SUM of `EXTRACT(EPOCH …)`, GROUP BY, HAVING | FR-03, FR-10 | Beytullah | `auth.queries.quota_report` | ✅ `/auth/quota` |
 | Q-04 | Maintenance due: usage hours since last maintenance > interval | correlated subquery `MAX(actual_end)`, SUM | FR-05, FR-09 | Abdullah | `equipment.queries.maintenance_due` | ✅ `/equipment/due` |
-| Q-05 | Utilization report: hours and no-show rate per item, ranked within category | LEFT JOIN, COUNT/SUM + CASE, `RANK() OVER (PARTITION BY …)` | FR-12 | Malek | `reservations.queries.utilization_report` | TODO |
+| Q-05 | Utilization report: hours and no-show rate per item, ranked within category | LEFT JOIN, COUNT/SUM + CASE, `RANK() OVER (PARTITION BY …)` | FR-12 | Malek | `reservations.queries.utilization_report` | ✅ `/reservations/utilization` |
 | Q-06 | Certification risk: upcoming training bookings with missing/revoked/expiring certificate + penalty points | multi-table JOIN, LEFT JOIN, nested aggregate subquery | FR-13, FR-15 | Batuhan | `members.queries.certification_risk` | ✅ `/members/certifications/risk` |

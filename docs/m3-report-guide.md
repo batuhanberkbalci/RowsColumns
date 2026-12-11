@@ -90,3 +90,88 @@ Each member fills the rows for their own tables/routes and sends them to Abdulla
 **Note for §4.3 / Q-04 demo:** with the dev-size usage data (about 28 days of sessions) no item exceeds its category's
 maintenance interval, so `/equipment/due` is empty on the seed. Lower one category's `maintenance_interval_hours`
 (e.g. CNC Router to 5) on `/categories` as admin, then open `/equipment/due`.
+
+## Beytullah's rows (ready to copy)
+
+**Tables:** `organizations`, `membership_tiers`, `users` (all Implemented). Constraints worth listing in §3.2:
+`organizations.type` CHECK, `uq_tier_name_per_org`, tier limits CHECK (> 0), partial unique index
+`uq_one_default_tier_per_org`, `users.email` UNIQUE + `uq_users_email_lower`, `uq_student_no_per_org`,
+role / status CHECKs, `users.organization_id` RESTRICT, `users.tier_id` RESTRICT.
+
+**Queries through Flask (§6.2):**
+
+| Query | FR | Tables | Op | File |
+|---|---|---|---|---|
+| Organizations for registration | FR-01 | organizations | SELECT | `app/auth/queries.py::list_organizations_for_registration` |
+| Register (pending, no tier) | FR-01 | users | INSERT (SAVEPOINT for duplicate e-mail / student no) | `register_user` |
+| Login lookup | FR-01 | users, organizations | SELECT, JOIN | `get_user_by_email` |
+| Users of the organization (status filter) | FR-02 | users, membership_tiers | SELECT, LEFT JOIN | `list_users` |
+| Approve (default tier) / reject | FR-01/02 | users, membership_tiers | SELECT + UPDATE | `approve_user`, `reject_user` |
+| Change role / tier (same-org tier, last-admin guard) | FR-02 | users, membership_tiers | SELECT + UPDATE | `update_user_role_tier` |
+| Deactivate (cancels upcoming bookings) / activate | FR-02 | users, reservations | UPDATE | `deactivate_user`, `activate_user` |
+| Delete user without history | FR-02 | users | DELETE (FK RESTRICT → message) | `delete_user` |
+| Edit profile / password | FR-02 | users | UPDATE | `update_profile`, `update_password` |
+| Tiers CRUD (single default in one transaction) | FR-03 | membership_tiers, users | SELECT, INSERT, UPDATE, DELETE, LEFT JOIN + COUNT | `list_tiers`, `create_tier`, `update_tier`, `delete_tier` |
+| **Q-03** weekly quota > 80 % | FR-03, FR-10 | users, membership_tiers, reservations | JOIN, SUM(EXTRACT(EPOCH …)), GROUP BY, HAVING | `quota_report` |
+
+**Routes (§7.1):** all *Implemented* — `app/auth/routes.py`: `GET|POST /auth/register` · `GET|POST /auth/login` ·
+`POST /auth/logout` · `GET|POST /auth/profile` · `GET|POST /auth/password` · `GET /auth/users` ·
+`POST /auth/users/<id>/approve|reject|deactivate|activate|delete` · `GET|POST /auth/users/<id>/edit` ·
+`GET /auth/tiers` · `GET|POST /auth/tiers/new` · `GET|POST /auth/tiers/<id>/edit` · `POST /auth/tiers/<id>/delete` · `GET /auth/quota`.
+
+**Tests:** `tests/test_schema_auth.py`, `tests/test_auth_queries.py`, `tests/test_auth_routes.py`.
+
+## Malek's rows (ready to copy)
+
+**Tables:** `reservations`, `usage_sessions` (Implemented). Constraints for §3.2: `chk_reservation_period`, status CHECK,
+**`excl_reservation_overlap`** (exclusion constraint, M2 feedback), `usage_sessions.reservation_id` UNIQUE (1:1),
+`chk_session_period`, `chk_session_return`, **`trg_reservation_session_consistency`** (deferred constraint trigger, M2 feedback).
+
+**Queries through Flask (§6.2):**
+
+| Query | FR | Tables | Op | File |
+|---|---|---|---|---|
+| Book a slot: 6 checks + insert in ONE transaction, rows locked `FOR UPDATE` | FR-10, NFR-05 | reservations, users, membership_tiers, equipment, equipment_categories, locations, maintenance_records, user_certifications | SELECT … FOR UPDATE, aggregates, INSERT | `app/reservations/queries.py::create_reservation` (+ `_check_booking`) |
+| Own reservations | FR-11 | reservations, users, equipment, equipment_categories, locations, usage_sessions | SELECT, 5 JOINs + LEFT JOIN | `list_my_reservations` |
+| Reservations at the manager's locations (status / day filter) | FR-11 | same | SELECT | `list_location_reservations` |
+| Reschedule (same checks, excluding itself) / cancel | FR-11 | reservations (+ reads) | UPDATE | `reschedule_reservation`, `cancel_reservation` |
+| Check-in / check-out / no-show | FR-12 | usage_sessions, reservations | INSERT + UPDATE / UPDATE + UPDATE | `check_in`, `check_out`, `mark_no_show` |
+| Usage history per user / per item | FR-12 | usage_sessions, reservations, users, equipment, equipment_categories, locations | SELECT, LEFT JOIN | `usage_history` |
+| **Q-05** utilization report | FR-12 | equipment, equipment_categories, locations, reservations, usage_sessions | CTE, LEFT JOIN, COUNT/SUM + CASE, `RANK() OVER (PARTITION BY …)` | `utilization_report` |
+
+**Routes (§7.1):** all *Implemented* — `app/reservations/routes.py`: `GET /reservations/` · `GET /reservations/manage` ·
+`GET|POST /reservations/new` · `GET|POST /reservations/<id>/reschedule` · `POST /reservations/<id>/cancel` ·
+`POST /reservations/<id>/check-in` · `GET|POST /reservations/<id>/check-out` · `POST /reservations/<id>/no-show` ·
+`GET /reservations/usage` · `GET /reservations/utilization`.
+
+**Application flow (§7.3):** `POST /reservations/new → create_reservation() → SELECT … FOR UPDATE + checks → INSERT →
+COMMIT → redirect /reservations/` ; check-out with `damaged` → banner linking the pre-filled penalty form (FR-14).
+
+**Tests:** `tests/test_schema_reservations.py` (incl. two real concurrent transactions), `tests/test_reservations_queries.py`
+(one test per rejected booking rule, concurrency, row lock), `tests/test_reservations_routes.py`.
+
+## İsmail's rows (ready to copy)
+
+**Tables:** `locations`, `equipment_categories` (Implemented). Constraints: `uq_locations_org_name`, `chk_locations_hours`,
+`uq_categories_org_name`, `chk_categories_session`, `chk_categories_interval`, FKs (organization CASCADE, manager SET NULL).
+
+**Queries through Flask (§6.2):**
+
+| Query | FR | Tables | Op | File |
+|---|---|---|---|---|
+| Locations CRUD (manager must be an active lab manager of the org) | FR-04 | locations, users | SELECT, INSERT, UPDATE, DELETE | `app/locations/repository.py` |
+| Categories CRUD (delete blocked while equipment uses it) | FR-05 | equipment_categories | SELECT, INSERT, UPDATE, DELETE | `app/categories/repository.py` |
+| Browse catalog (guests: chosen organization) | FR-06 | equipment, equipment_categories, locations | SELECT, JOIN | `app/catalog/queries.py::browse_items` |
+| **Q-01** availability search | FR-06, FR-10 | equipment, equipment_categories, locations, reservations, maintenance_records | JOINs + two `NOT EXISTS` | `availability_search` |
+| Item availability calendar (14 days) | FR-06 | reservations, users, maintenance_records | SELECT … UNION ALL | `item_calendar` |
+
+**Routes (§7.1):** all *Implemented*: `/locations/` (+ `new`, `<id>/edit`, `<id>/delete`), `/categories/` (same),
+`GET /catalog/` (public, `?org=`), `GET /catalog/search` (Q-01), `GET /catalog/items/<id>`.
+
+**Tests:** `tests/test_locations_categories.py`, `tests/test_catalog.py`.
+
+## Whole-app evidence
+
+* `python -m pytest -v` — all tests green (screenshot the summary line).
+* Constraint violations a module does not catch become a **400 page naming the constraint** (`app/__init__.py`,
+  safety net), never a 500 — `tests/test_core.py::test_database_error_safety_net_returns_400_not_500`.

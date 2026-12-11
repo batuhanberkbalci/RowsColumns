@@ -64,7 +64,8 @@ write transaction.
 | is_active | BOOLEAN | NOT NULL DEFAULT TRUE |
 | created_at | TIMESTAMP | NOT NULL DEFAULT NOW() |
 | approved_at | TIMESTAMP | |
-Index `idx_users_organization (organization_id)`. App check: tier belongs to the user's organization.
+Index `idx_users_organization (organization_id)`; unique index `uq_users_email_lower (lower(email))`
+(e-mail unique regardless of letter case). App check: tier belongs to the user's organization.
 
 ### 4. locations — İsmail · `04_locations.sql`
 | Column | Type | Constraints |
@@ -114,6 +115,8 @@ Indexes `idx_equipment_category`, `idx_equipment_location`. App check: category 
 | cost | NUMERIC(10,2) | CHECK (cost >= 0) |
 | status | VARCHAR(20) | NOT NULL DEFAULT 'planned', CHECK IN ('planned','in_progress','completed','cancelled') |
 | notes | TEXT | |
+Table CHECKs: `chk_maintenance_actual_end` ((status = 'completed') = (actual_end IS NOT NULL)),
+`chk_maintenance_actual_after_start` (actual_end ≥ planned_start).
 Index `idx_maintenance_equipment_start (equipment_id, planned_start)`.
 
 ### 8. reservations — Malek · `08_reservations.sql`
@@ -126,6 +129,9 @@ Index `idx_maintenance_equipment_start (equipment_id, planned_start)`.
 | status | VARCHAR(20) | NOT NULL DEFAULT 'booked', CHECK IN ('booked','checked_in','completed','cancelled','no_show') |
 | purpose | VARCHAR(255) | |
 | created_at | TIMESTAMP | NOT NULL DEFAULT NOW() |
+Exclusion constraint `excl_reservation_overlap`: `EXCLUDE USING gist (equipment_id WITH =,
+tsrange(start_time, end_time, '[)') WITH &&) WHERE (status IN ('booked','checked_in'))` — BR-3 enforced
+by the database (needs the `btree_gist` extension, created in the same file). Back-to-back slots are allowed.
 Indexes `idx_reservations_equipment_start (equipment_id, start_time)`, `idx_reservations_user (user_id)`.
 
 ### 9. usage_sessions — Malek · `09_usage_sessions.sql`
@@ -136,8 +142,13 @@ Indexes `idx_reservations_equipment_start (equipment_id, start_time)`, `idx_rese
 | checked_in_by | INT | FK → users ON DELETE SET NULL |
 | checked_in_at | TIMESTAMP | NOT NULL |
 | checked_out_at | TIMESTAMP | `chk_session_period` CHECK (checked_out_at > checked_in_at) |
-| return_condition | VARCHAR(20) | CHECK IN ('good','minor_issue','damaged') |
+| return_condition | VARCHAR(20) | CHECK IN ('good','minor_issue','damaged'); `chk_session_return` ((checked_out_at IS NULL) = (return_condition IS NULL)) |
 | notes | TEXT | |
+
+Constraint triggers `trg_reservation_session_consistency` (on reservations) and
+`trg_session_reservation_consistency` (on usage_sessions), `DEFERRABLE INITIALLY DEFERRED`, function
+`check_reservation_session_consistency()`: at COMMIT, `checked_in` ⇔ open session, `completed` ⇔ closed
+session, `booked`/`cancelled`/`no_show` ⇒ no session (SQLSTATE 23514 check_violation).
 
 ### 10. user_certifications — Batuhan · `10_user_certifications.sql`
 Junction table of the M:N relationship CERTIFIED_FOR.
@@ -180,6 +191,12 @@ Record every change here (M3 report section 2.4 is copied from this table).
 | penalties | — | index `idx_penalties_user` | FR-15 / Q-06: penalty history and totals per member |
 | user_certifications | validity rule "expires_at later than the reservation end" | `expires_at >= reservation end date` (certificate valid through its expiry day) | `expires_at` is a DATE; makes the rule unambiguous |
 | user_certifications (CRUD) | grant / renew / revoke | + delete by org_admin | remove certificates entered by mistake (full CRUD for M4) |
+| reservations | overlap rule BR-3 checked with a SELECT in the booking transaction | + `SELECT … FOR UPDATE` on the equipment row (and on the user row for tier limits) + exclusion constraint `excl_reservation_overlap` (`btree_gist`) | **M2 feedback (−0.5)**: two concurrent requests could both pass the SELECT check (NFR-05) |
+| reservations ↔ usage_sessions | `checked_in` / `completed` statuses duplicate the session row | deferred constraint triggers `trg_reservation_session_consistency` / `trg_session_reservation_consistency` keep both in agreement; check-in / check-out change both in one transaction | **M2 feedback (−0.5)**: the two tables could become inconsistent. Status kept because `booked` / `cancelled` / `no_show` have no session and Q-05 counts by status |
+| maintenance_records | no rule between status and actual_end | `chk_maintenance_actual_end`, `chk_maintenance_actual_after_start` | **M2 feedback (−0.25)** |
+| usage_sessions | — | `chk_session_return`: return condition recorded exactly at check-out | a checked-out session always says how the item came back |
+| users | `email` UNIQUE | + unique index on `lower(email)` | `Ali@x.com` and `ali@x.com` must be one account (BR-1) |
+| seed | dev-size data | M2 §7 targets: 3 orgs, 10 tiers, 108 users, 8 locations, 15 categories, 60 items, 117 maintenance records, ~1,050 reservations, ~700 sessions | — |
 
 ### Decided
 | Proposal | Decision |

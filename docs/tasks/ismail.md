@@ -26,22 +26,22 @@
 
 ## 0 · Before the TA meeting (30.11–04.12) — required
 - [x] CRUD operations in raw SQL on your tables (locations, categories) ✅
-- [ ] Tests for them, e.g. `tests/test_locations.py`, `tests/test_categories.py` (copy `tests/test_members_*.py`)
+- [x] Tests for them, e.g. `tests/test_locations.py`, `tests/test_categories.py` (copy `tests/test_members_*.py`)
 
 ## 1 · Catalog queries, FR-06 (`app/catalog/queries.py`)
 - [x] locations CRUD — done in `app/locations/repository.py` (FR-04)
 - [x] categories CRUD — done in `app/categories/repository.py` (FR-05)
-- [ ] `browse_items(org_id, category_id, location_id)` — read-only catalog, guests allowed — FR-06
-- [ ] **Q-01** `availability_search(org_id, start, end, …)` — `status = 'available'`, `NOT EXISTS` overlapping `booked/checked_in` reservation, `NOT EXISTS` `planned/in_progress` maintenance — FR-06
-- [ ] item availability calendar: reservations + maintenance of one item for the next 14 days
+- [x] `browse_items(org_id, category_id, location_id)` — read-only catalog, guests allowed — FR-06
+- [x] **Q-01** `availability_search(org_id, start, end, …)` — `status = 'available'`, `NOT EXISTS` overlapping `booked/checked_in` reservation, `NOT EXISTS` `planned/in_progress` maintenance — FR-06
+- [x] item availability calendar: reservations + maintenance of one item for the next 14 days
 
 ## 2 · Routes (list in `app/catalog/routes.py` docstring)
-- [ ] `/catalog/` (public; guest picks an organization with `?org=`), `/catalog/search` (approved members), `/catalog/items/<id>`
+- [x] `/catalog/` (public; guest picks an organization with `?org=`), `/catalog/search` (approved members), `/catalog/items/<id>`
 - [x] locations and categories pages — done at `/locations/…` and `/categories/…`
 
 ## 3 · NFR-02 / NFR-03 (you own these across the app)
-- [ ] review that every form has `csrf_token()` and every query is parameterized (grep for f-strings with user input)
-- [ ] clear flash messages on invalid input; dates via `|dt`
+- [x] review that every form has `csrf_token()` and every query is parameterized (grep for f-strings with user input)
+- [x] clear flash messages on invalid input; dates via `|dt`
 
 ## 4 · Seed — ✅ 8 locations, 15 categories from your `app/seed.py` lists (M2 §7 target reached)
 

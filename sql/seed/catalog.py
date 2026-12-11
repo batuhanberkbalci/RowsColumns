@@ -3,7 +3,7 @@
 Uses İsmail's own sample data (LOCATIONS, CATEGORIES in app/seed.py, one list per organization,
 in organization_id order: university lab, maker space, creative studio) and inserts it inside the
 shared seed transaction. Each location's manager is a lab_manager of the same organization.
-TODO(İsmail): grow to the Milestone 2 targets (~8 locations, ~15 categories) if needed.
+Reaches the Milestone 2 targets: 8 locations and 15 categories.
 """
 from app.seed import CATEGORIES, LOCATIONS
 

@@ -2,9 +2,10 @@ from datetime import time
 
 from flask import (Blueprint, abort, flash, redirect, render_template,
                    request, url_for)
+from flask_login import login_required
 from psycopg2 import errors as pg_errors
 
-from app.auth_stub import current_user, login_required, roles_required
+from app.auth_utils import current_org_id, role_required
 from app.db import get_db
 from . import repository as repo
 
@@ -63,15 +64,15 @@ def _render_form(location, managers, errs, editing=False):
 @bp.route("/")
 @login_required
 def index():
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     return render_template("locations/list.html",
                            locations=repo.list_by_org(org_id))
 
 
 @bp.route("/new", methods=["GET", "POST"])
-@roles_required("org_admin")
+@role_required("org_admin")
 def create():
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     managers = repo.list_managers(org_id)
 
     if request.method == "POST":
@@ -97,9 +98,9 @@ def create():
 
 
 @bp.route("/<int:location_id>/edit", methods=["GET", "POST"])
-@roles_required("org_admin")
+@role_required("org_admin")
 def edit(location_id):
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     location = repo.get(location_id, org_id)
     if location is None:
         abort(404)
@@ -130,9 +131,9 @@ def edit(location_id):
 
 
 @bp.route("/<int:location_id>/delete", methods=["POST"])
-@roles_required("org_admin")
+@role_required("org_admin")
 def delete(location_id):
-    org_id = current_user()["organization_id"]
+    org_id = current_org_id()
     db = get_db()
     try:
         if repo.delete(location_id, org_id) == 0:

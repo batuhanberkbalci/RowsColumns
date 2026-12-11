@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if tier else 'New' }} tier{% endblock %}
+{% block content %}
+<h1 class="h3">{{ 'Edit tier · ' ~ tier.name if tier else 'New membership tier' }}</h1>
+<form method="post" class="col-md-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Name</label>
+    <input name="name" class="form-control" required maxlength="50" value="{{ form.get('name', '') }}"></div>
+  <div class="row">
+    <div class="col mb-3"><label class="form-label">Max active reservations</label>
+      <input type="number" min="1" name="max_active_reservations" class="form-control" required value="{{ form.get('max_active_reservations', '') }}"></div>
+    <div class="col mb-3"><label class="form-label">Max hours / week</label>
+      <input type="number" min="1" name="max_hours_per_week" class="form-control" required value="{{ form.get('max_hours_per_week', '') }}"></div>
+    <div class="col mb-3"><label class="form-label">Max days in advance</label>
+      <input type="number" min="1" name="max_advance_days" class="form-control" required value="{{ form.get('max_advance_days', '') }}"></div>
+  </div>
+  <div class="mb-3"><label class="form-label">Description</label>
+    <textarea name="description" class="form-control" rows="2">{{ form.get('description') or '' }}</textarea></div>
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="is_default" id="is_default" {{ 'checked' if form.get('is_default') }}>
+    <label class="form-check-label" for="is_default">Default tier for newly approved members (replaces the current default)</label>
+  </div>
+  <button class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="{{ url_for('auth.list_tiers') }}">Cancel</a>
+</form>
+{% endblock %}

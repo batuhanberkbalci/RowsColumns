@@ -7,10 +7,32 @@ failure; callers run them inside app.db.transaction() so the transaction is roll
 """
 from psycopg2 import errors as pg_errors
 
+from app.db import savepoint
 from app.errors import RuleViolation
 
 VALID_ROLES = ("org_admin", "lab_manager", "member")
 VALID_STATUSES = ("pending", "approved", "rejected")
+MIN_PASSWORD_LENGTH = 8
+MAX_NAME, MAX_EMAIL, MAX_STUDENT_NO = 100, 120, 20  # column lengths of users
+
+
+def _clean_identity(full_name, email):
+    name_clean = " ".join((full_name or "").split())
+    email_clean = (email or "").strip().lower()
+    if not (2 <= len(name_clean) <= MAX_NAME):
+        raise RuleViolation(f"Full name must be between 2 and {MAX_NAME} characters.")
+    local, _, domain = email_clean.partition("@")
+    if not local or "." not in domain or " " in email_clean or len(email_clean) > MAX_EMAIL:
+        raise RuleViolation("Please enter a valid email address.")
+    return name_clean, email_clean
+
+
+def validate_password(password, confirm=None):
+    """NFR-01: shared by registration and password change (the hash is made by the route)."""
+    if password is None or len(password) < MIN_PASSWORD_LENGTH:
+        raise RuleViolation(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    if confirm is not None and password != confirm:
+        raise RuleViolation("The two passwords do not match.")
 
 
 # =============================================================================================
@@ -31,25 +53,24 @@ def list_organizations_for_registration(cur):
 
 def register_user(cur, organization_id, full_name, email, password_hash, student_no=None):
     """FR-01: INSERT users row with status='pending', role='member', tier_id NULL. Return user_id."""
-    email_clean = (email or "").strip().lower()
-    name_clean = (full_name or "").strip()
+    name_clean, email_clean = _clean_identity(full_name, email)
     sno_clean = (student_no or "").strip() or None
-
-    if len(name_clean) < 2:
-        raise RuleViolation("Full name must be at least 2 characters.")
-    if "@" not in email_clean or len(email_clean) < 5:
-        raise RuleViolation("Please enter a valid email address.")
+    if sno_clean is not None and len(sno_clean) > MAX_STUDENT_NO:
+        raise RuleViolation(f"Student number must be at most {MAX_STUDENT_NO} characters.")
+    if organization_id is None:
+        raise RuleViolation("Choose an organization.")
 
     try:
-        cur.execute(
-            """
-            INSERT INTO users
-                (organization_id, tier_id, full_name, email, password_hash, role, student_no, status)
-            VALUES (%s, NULL, %s, %s, %s, 'member', %s, 'pending')
-            RETURNING user_id
-            """,
-            (organization_id, name_clean, email_clean, password_hash, sno_clean),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                INSERT INTO users
+                    (organization_id, tier_id, full_name, email, password_hash, role, student_no, status)
+                VALUES (%s, NULL, %s, %s, %s, 'member', %s, 'pending')
+                RETURNING user_id
+                """,
+                (organization_id, name_clean, email_clean, password_hash, sno_clean),
+            )
     except pg_errors.UniqueViolation:
         raise RuleViolation("This email or student number is already registered.")
     except pg_errors.ForeignKeyViolation:
@@ -130,13 +151,19 @@ def approve_user(cur, org_id, user_id):
     if default_tier is None:
         raise RuleViolation("No default membership tier is configured for this organization.")
 
+    user = get_user_in_org(cur, org_id, user_id)
+    if user is None:
+        return None  # not in this organization -> 404
+    if user["status"] == "approved":
+        raise RuleViolation("This account is already approved.")
+
     cur.execute(
         """
         UPDATE users
         SET status = 'approved',
             approved_at = NOW(),
             tier_id = COALESCE(tier_id, %s)
-        WHERE organization_id = %s AND user_id = %s
+        WHERE organization_id = %s AND user_id = %s AND status <> 'approved'
         RETURNING user_id, status, tier_id, approved_at
         """,
         (default_tier["tier_id"], org_id, user_id),
@@ -145,11 +172,17 @@ def approve_user(cur, org_id, user_id):
 
 
 def reject_user(cur, org_id, user_id):
+    """FR-02: only a pending registration can be rejected (approved accounts are deactivated)."""
+    user = get_user_in_org(cur, org_id, user_id)
+    if user is None:
+        return None
+    if user["status"] != "pending":
+        raise RuleViolation("Only pending registrations can be rejected. Deactivate approved accounts instead.")
     cur.execute(
         """
         UPDATE users
-        SET status = 'rejected'
-        WHERE organization_id = %s AND user_id = %s
+        SET status = 'rejected', tier_id = NULL
+        WHERE organization_id = %s AND user_id = %s AND status = 'pending'
         RETURNING user_id, status
         """,
         (org_id, user_id),
@@ -157,10 +190,39 @@ def reject_user(cur, org_id, user_id):
     return cur.fetchone()
 
 
-def update_user_role_tier(cur, org_id, user_id, role, tier_id):
+def _count_active_admins(cur, org_id, excluding_user_id):
+    cur.execute(
+        """
+        SELECT COUNT(*) AS n FROM users
+        WHERE organization_id = %s AND role = 'org_admin' AND status = 'approved' AND is_active
+          AND user_id <> %s
+        """,
+        (org_id, excluding_user_id),
+    )
+    return cur.fetchone()["n"]
+
+
+def _guard_admin_change(cur, org_id, user, acting_user_id, action):
+    """An admin cannot lock themselves out, and an organization always keeps one active admin."""
+    if acting_user_id is not None and user["user_id"] == acting_user_id:
+        raise RuleViolation(f"You cannot {action} your own account.")
+    if user["role"] == "org_admin" and _count_active_admins(cur, org_id, user["user_id"]) == 0:
+        raise RuleViolation(f"Cannot {action} the last active administrator of the organization.")
+
+
+def update_user_role_tier(cur, org_id, user_id, role, tier_id, acting_user_id=None):
     """FR-02: tier must belong to the same organization (check in SQL)."""
     if role not in VALID_ROLES:
         raise RuleViolation("Invalid role selected.")
+    user = get_user_in_org(cur, org_id, user_id)
+    if user is None:
+        return None
+    if user["status"] != "approved":
+        raise RuleViolation("Approve the registration before changing the role or tier.")
+    if tier_id is None:
+        raise RuleViolation("An approved user must have a membership tier.")
+    if user["role"] == "org_admin" and role != "org_admin":
+        _guard_admin_change(cur, org_id, user, acting_user_id, "demote")
 
     if tier_id is not None:
         cur.execute(
@@ -182,7 +244,20 @@ def update_user_role_tier(cur, org_id, user_id, role, tier_id):
     return cur.fetchone()
 
 
-def deactivate_user(cur, org_id, user_id):
+def deactivate_user(cur, org_id, user_id, acting_user_id=None):
+    """FR-02 / BR-9: deactivated users keep their history but cannot log in or reserve.
+    Their upcoming bookings are cancelled in the same transaction so the slots become free."""
+    user = get_user_in_org(cur, org_id, user_id)
+    if user is None:
+        return None
+    _guard_admin_change(cur, org_id, user, acting_user_id, "deactivate")
+    cur.execute(
+        """
+        UPDATE reservations SET status = 'cancelled'
+        WHERE user_id = %s AND status = 'booked' AND start_time > NOW()
+        """,
+        (user_id,),
+    )
     cur.execute(
         """
         UPDATE users
@@ -208,17 +283,22 @@ def activate_user(cur, org_id, user_id):
     return cur.fetchone()
 
 
-def delete_user(cur, org_id, user_id):
+def delete_user(cur, org_id, user_id, acting_user_id=None):
     """FR-02: fails with ForeignKeyViolation if the user has history (RESTRICT)."""
+    user = get_user_in_org(cur, org_id, user_id)
+    if user is None:
+        return None
+    _guard_admin_change(cur, org_id, user, acting_user_id, "delete")
     try:
-        cur.execute(
-            """
-            DELETE FROM users
-            WHERE organization_id = %s AND user_id = %s
-            RETURNING user_id, full_name
-            """,
-            (org_id, user_id),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                DELETE FROM users
+                WHERE organization_id = %s AND user_id = %s
+                RETURNING user_id, full_name
+                """,
+                (org_id, user_id),
+            )
     except pg_errors.ForeignKeyViolation:
         raise RuleViolation(
             "This user has reservation or penalty history and cannot be deleted. Deactivate instead."
@@ -227,23 +307,18 @@ def delete_user(cur, org_id, user_id):
 
 
 def update_profile(cur, user_id, full_name, email):
-    name_clean = (full_name or "").strip()
-    email_clean = (email or "").strip().lower()
-    if len(name_clean) < 2:
-        raise RuleViolation("Full name must be at least 2 characters.")
-    if "@" not in email_clean or len(email_clean) < 5:
-        raise RuleViolation("Please enter a valid email address.")
-
+    name_clean, email_clean = _clean_identity(full_name, email)
     try:
-        cur.execute(
-            """
-            UPDATE users
-            SET full_name = %s, email = %s
-            WHERE user_id = %s
-            RETURNING user_id, full_name, email
-            """,
-            (name_clean, email_clean, user_id),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                UPDATE users
+                SET full_name = %s, email = %s
+                WHERE user_id = %s
+                RETURNING user_id, full_name, email
+                """,
+                (name_clean, email_clean, user_id),
+            )
     except pg_errors.UniqueViolation:
         raise RuleViolation("That email address is already in use.")
     return cur.fetchone()
@@ -266,6 +341,9 @@ def update_password(cur, user_id, password_hash):
 # FR-03: Membership Tiers CRUD
 # =============================================================================================
 
+TIER_LIMIT_MAX = 10000  # keeps form input far below the INT range
+
+
 def _validate_tier_limits(name, max_active, max_hours, max_advance):
     if not name or not (2 <= len(name.strip()) <= 50):
         raise RuleViolation("Tier name must be between 2 and 50 characters.")
@@ -274,8 +352,10 @@ def _validate_tier_limits(name, max_active, max_hours, max_advance):
         (max_hours, "Max hours per week"),
         (max_advance, "Max advance days"),
     ):
-        if not isinstance(val, int) or val <= 0:
+        if not isinstance(val, int) or isinstance(val, bool) or val <= 0:
             raise RuleViolation(f"{label} must be a positive integer.")
+        if val > TIER_LIMIT_MAX:
+            raise RuleViolation(f"{label} must be at most {TIER_LIMIT_MAX}.")
 
 
 def list_tiers(cur, org_id):
@@ -319,25 +399,26 @@ def create_tier(cur, org_id, name, max_active_reservations, max_hours_per_week, 
         )
 
     try:
-        cur.execute(
-            """
-            INSERT INTO membership_tiers
-                (organization_id, name, max_active_reservations, max_hours_per_week,
-                 max_advance_days, description, is_default)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING tier_id, organization_id, name, max_active_reservations,
-                      max_hours_per_week, max_advance_days, description, is_default
-            """,
-            (
-                org_id,
-                name.strip(),
-                max_active_reservations,
-                max_hours_per_week,
-                max_advance_days,
-                (description or "").strip() or None,
-                bool(is_default),
-            ),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                INSERT INTO membership_tiers
+                    (organization_id, name, max_active_reservations, max_hours_per_week,
+                     max_advance_days, description, is_default)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING tier_id, organization_id, name, max_active_reservations,
+                          max_hours_per_week, max_advance_days, description, is_default
+                """,
+                (
+                    org_id,
+                    name.strip(),
+                    max_active_reservations,
+                    max_hours_per_week,
+                    max_advance_days,
+                    (description or "").strip() or None,
+                    bool(is_default),
+                ),
+            )
     except pg_errors.UniqueViolation:
         raise RuleViolation("A membership tier with this name already exists in your organization.")
 
@@ -366,6 +447,8 @@ def update_tier(cur, org_id, tier_id, **fields):
         merged["max_advance_days"],
     )
 
+    if current["is_default"] and not merged["is_default"]:
+        raise RuleViolation("An organization needs a default tier: make another tier the default instead.")
     if merged["is_default"] and not current["is_default"]:
         cur.execute(
             "UPDATE membership_tiers SET is_default = FALSE WHERE organization_id = %s AND is_default",
@@ -373,30 +456,31 @@ def update_tier(cur, org_id, tier_id, **fields):
         )
 
     try:
-        cur.execute(
-            """
-            UPDATE membership_tiers
-            SET name = %s,
-                max_active_reservations = %s,
-                max_hours_per_week = %s,
-                max_advance_days = %s,
-                description = %s,
-                is_default = %s
-            WHERE organization_id = %s AND tier_id = %s
-            RETURNING tier_id, organization_id, name, max_active_reservations,
-                      max_hours_per_week, max_advance_days, description, is_default
-            """,
-            (
-                merged["name"].strip(),
-                merged["max_active_reservations"],
-                merged["max_hours_per_week"],
-                merged["max_advance_days"],
-                (merged["description"] or "").strip() or None,
-                merged["is_default"],
-                org_id,
-                tier_id,
-            ),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                UPDATE membership_tiers
+                SET name = %s,
+                    max_active_reservations = %s,
+                    max_hours_per_week = %s,
+                    max_advance_days = %s,
+                    description = %s,
+                    is_default = %s
+                WHERE organization_id = %s AND tier_id = %s
+                RETURNING tier_id, organization_id, name, max_active_reservations,
+                          max_hours_per_week, max_advance_days, description, is_default
+                """,
+                (
+                    merged["name"].strip(),
+                    merged["max_active_reservations"],
+                    merged["max_hours_per_week"],
+                    merged["max_advance_days"],
+                    (merged["description"] or "").strip() or None,
+                    merged["is_default"],
+                    org_id,
+                    tier_id,
+                ),
+            )
     except pg_errors.UniqueViolation:
         raise RuleViolation("A membership tier with this name already exists in your organization.")
 
@@ -405,15 +489,21 @@ def update_tier(cur, org_id, tier_id, **fields):
 
 def delete_tier(cur, org_id, tier_id):
     """Blocked by FK RESTRICT while users still have this tier."""
+    tier = get_tier(cur, org_id, tier_id)
+    if tier is None:
+        return None
+    if tier["is_default"]:
+        raise RuleViolation("The default tier cannot be deleted: newly approved members receive it.")
     try:
-        cur.execute(
-            """
-            DELETE FROM membership_tiers
-            WHERE organization_id = %s AND tier_id = %s
-            RETURNING tier_id, name
-            """,
-            (org_id, tier_id),
-        )
+        with savepoint(cur):
+            cur.execute(
+                """
+                DELETE FROM membership_tiers
+                WHERE organization_id = %s AND tier_id = %s
+                RETURNING tier_id, name
+                """,
+                (org_id, tier_id),
+            )
     except pg_errors.ForeignKeyViolation:
         raise RuleViolation("Cannot delete this tier because users are still assigned to it.")
     return cur.fetchone()

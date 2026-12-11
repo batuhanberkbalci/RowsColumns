@@ -86,6 +86,10 @@ def test_tier_crud_and_single_default(cur, world):
     # Unused tier can be updated and deleted
     q.update_tier(cur, world["org_a"], created["tier_id"], max_hours_per_week=25)
     assert q.get_tier(cur, world["org_a"], created["tier_id"])["max_hours_per_week"] == 25
+    # the default tier cannot be deleted; moving the default back to Student frees it
+    with pytest.raises(RuleViolation, match="default tier cannot be deleted"):
+        q.delete_tier(cur, world["org_a"], created["tier_id"])
+    q.update_tier(cur, world["org_a"], old_tier["tier_id"], is_default=True)
     assert q.delete_tier(cur, world["org_a"], created["tier_id"])["name"] == "Researcher"
 
 
@@ -109,3 +113,59 @@ def test_q03_quota_report(cur, world):
     assert [r["user_id"] for r in rows] == [world["m1"]]
     assert float(rows[0]["used_hours"]) == 9.0
     assert float(rows[0]["usage_percent"]) == 90.0
+
+def _book_this_week(cur, user_id, equipment_id, day_offset, start_h, end_h, status="booked"):
+    cur.execute(
+        """INSERT INTO reservations (user_id, equipment_id, start_time, end_time, status)
+           VALUES (%s, %s, date_trunc('week', CURRENT_TIMESTAMP) + make_interval(days => %s, hours => %s),
+                           date_trunc('week', CURRENT_TIMESTAMP) + make_interval(days => %s, hours => %s), %s)""",
+        (user_id, equipment_id, day_offset, start_h, day_offset, end_h, status),
+    )
+
+
+def test_q03_boundaries(cur, world):
+    # world's r_m*_future bookings may fall into this week, so start from a clean slate
+    cur.execute("DELETE FROM reservations WHERE status = 'booked'")
+    # exactly 80 % (8 of 10 h) is NOT above 80 %
+    _book_this_week(cur, world["m2"], world["camera1"], 2, 9, 17)
+    assert q.quota_report(cur, world["org_a"]) == []
+    # cancelled and no-show hours do not count
+    _book_this_week(cur, world["m2"], world["camera1"], 3, 9, 12, status="cancelled")
+    _book_this_week(cur, world["m2"], world["camera1"], 4, 9, 12, status="no_show")
+    assert q.quota_report(cur, world["org_a"]) == []
+    # bookings of last week do not count
+    _book_this_week(cur, world["m2"], world["camera1"], -3, 9, 15)
+    assert q.quota_report(cur, world["org_a"]) == []
+    # one more hour this week -> 9 h = 90 %
+    _book_this_week(cur, world["m2"], world["camera1"], 5, 9, 10)
+    assert [r["user_id"] for r in q.quota_report(cur, world["org_a"])] == [world["m2"]]
+    # organization isolation: org B sees nobody
+    assert q.quota_report(cur, world["org_b"]) == []
+
+
+def test_admin_guards_in_queries(cur, world):
+    with pytest.raises(RuleViolation, match="your own account"):
+        q.deactivate_user(cur, world["org_a"], world["admin_a"], acting_user_id=world["admin_a"])
+    # another admin may not remove the last active admin either
+    with pytest.raises(RuleViolation, match="last active administrator"):
+        q.delete_user(cur, world["org_a"], world["admin_a"], acting_user_id=world["manager_a"])
+    ta = q.list_tiers(cur, world["org_a"])[0]["tier_id"]
+    with pytest.raises(RuleViolation, match="Approve the registration"):
+        q.update_user_role_tier(cur, world["org_a"], world["pending_a"], "member", ta)
+    with pytest.raises(RuleViolation, match="must have a membership tier"):
+        q.update_user_role_tier(cur, world["org_a"], world["m1"], "member", None)
+    # other organization -> None (route turns it into 404)
+    assert q.update_user_role_tier(cur, world["org_b"], world["m1"], "member", ta) is None
+    assert q.approve_user(cur, world["org_b"], world["pending_a"]) is None
+    assert q.delete_user(cur, world["org_b"], world["m1"]) is None
+
+
+def test_tier_validation_rejects_bad_limits(cur, world):
+    for kwargs in [dict(max_active_reservations=0), dict(max_hours_per_week=-1), dict(max_advance_days=10**6),
+                   dict(max_active_reservations=True)]:
+        args = dict(max_active_reservations=1, max_hours_per_week=1, max_advance_days=1)
+        args.update(kwargs)
+        with pytest.raises(RuleViolation):
+            q.create_tier(cur, world["org_a"], "Bad", **args)
+    with pytest.raises(RuleViolation, match="between 2 and 50"):
+        q.create_tier(cur, world["org_a"], "x" * 51, 1, 1, 1)

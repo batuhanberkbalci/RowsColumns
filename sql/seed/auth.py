@@ -1,9 +1,9 @@
 """Seed: organizations, membership_tiers, users — owner: Beytullah Kaan Baba.
 
-STATUS: dev-size placeholder data so the other modules can run (36 users).
-TODO(Beytullah): grow to the Milestone 2 targets (3 orgs, ~10 tiers, ~100 users: per org 1 admin,
-2–3 lab managers, ~30 members, a few pending, one rejected). Keep the demo admin e-mails below
-stable — they are documented in the README.
+Milestone 2 targets (Section 7): 3 organizations, 10 tiers, ~100 users. Per organization:
+1 admin, 3 lab managers, 28 approved members (one of them deactivated), 3 pending registrations
+and 1 rejected one. The demo e-mails admin@ / manager1@ / member1@<domain> are documented in the
+README; every account uses the password demo1234 (Werkzeug salted hash, NFR-01).
 """
 from datetime import timedelta
 
@@ -25,7 +25,12 @@ TIERS = [
     ("Staff", 8, 40, 60, "Staff and long-term members.", False),
 ]
 
-MEMBERS_PER_ORG = 8
+# Extra tier only in the first organization (10 tiers in total).
+EXTRA_TIERS = {0: [("Industry Partner", 4, 15, 21, "External partners with a short-term agreement.", False)]}
+
+MEMBERS_PER_ORG = 28
+LAB_MANAGERS_PER_ORG = 3
+PENDING_PER_ORG = 3
 
 
 def _name(ctx):
@@ -38,7 +43,7 @@ def seed(cur, ctx):
     counts = {"organizations": 0, "membership_tiers": 0, "users": 0}
     used_emails = set()
 
-    def add_user(org_id, domain, full_name, role, status, tier_id, student_no=None, local=None):
+    def add_user(org_id, domain, full_name, role, status, tier_id, student_no=None, local=None, active=True):
         local = local or slug(full_name)
         email = f"{local}@{domain}"
         n = 2
@@ -50,17 +55,17 @@ def seed(cur, ctx):
             """
             INSERT INTO users (organization_id, tier_id, full_name, email, password_hash, role,
                                student_no, status, is_active, created_at, approved_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
-                org_id, tier_id, full_name, email, password_hash, role, student_no, status,
+                org_id, tier_id, full_name, email, password_hash, role, student_no, status, active,
                 registered_at,
                 registered_at + timedelta(days=1) if status == "approved" else None,
             ),
         )
         counts["users"] += 1
 
-    for org_name, org_type, contact, domain in ORGANIZATIONS:
+    for org_index, (org_name, org_type, contact, domain) in enumerate(ORGANIZATIONS):
         cur.execute(
             "INSERT INTO organizations (name, type, contact_email) VALUES (%s, %s, %s) RETURNING organization_id",
             (org_name, org_type, contact),
@@ -69,7 +74,7 @@ def seed(cur, ctx):
         counts["organizations"] += 1
 
         tier_ids = {}
-        for name, active, hours, advance, desc, is_default in TIERS:
+        for name, active, hours, advance, desc, is_default in TIERS + EXTRA_TIERS.get(org_index, []):
             cur.execute(
                 """
                 INSERT INTO membership_tiers (organization_id, name, max_active_reservations,
@@ -82,14 +87,18 @@ def seed(cur, ctx):
             counts["membership_tiers"] += 1
 
         add_user(org_id, domain, _name(ctx), "org_admin", "approved", tier_ids["Staff"], local="admin")
-        for i in (1, 2):
+        for i in range(1, LAB_MANAGERS_PER_ORG + 1):
             add_user(org_id, domain, _name(ctx), "lab_manager", "approved", tier_ids["Staff"], local=f"manager{i}")
         for i in range(MEMBERS_PER_ORG):
-            tier = "Researcher" if i % 4 == 3 else "Student"
+            tier = "Researcher" if i % 4 == 3 else "Staff" if i % 9 == 8 else "Student"
+            if org_index == 0 and i % 13 == 12:
+                tier = "Industry Partner"
             add_user(org_id, domain, _name(ctx), "member", "approved", tier_ids[tier],
-                     student_no=f"{1502 + org_id}{i:05d}", local=f"member{i + 1}")
-        add_user(org_id, domain, _name(ctx), "member", "pending", None, student_no=f"{1502 + org_id}90001",
-                 local="pending1")
-        add_user(org_id, domain, _name(ctx), "member", "rejected", None, student_no=f"{1502 + org_id}90002",
+                     student_no=f"{1502 + org_id}{i:05d}", local=f"member{i + 1}",
+                     active=(i != MEMBERS_PER_ORG - 1))  # the last member is deactivated (BR-7, BR-9)
+        for i in range(1, PENDING_PER_ORG + 1):
+            add_user(org_id, domain, _name(ctx), "member", "pending", None,
+                     student_no=f"{1502 + org_id}9000{i}", local=f"pending{i}")
+        add_user(org_id, domain, _name(ctx), "member", "rejected", None, student_no=f"{1502 + org_id}90009",
                  local="rejected1")
     return counts

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% macro post_button(endpoint, user_id, label, cls, confirm=None) -%}
+  <form method="post" action="{{ url_for(endpoint, user_id=user_id) }}" class="d-inline"
+        {% if confirm %}onsubmit="return confirm('{{ confirm }}');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm {{ cls }}">{{ label }}</button>
+  </form>
+{%- endmacro %}
+{% block content %}
+{% set active = 'users' %}{% include "auth/_nav.html" %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Users of {{ current_user.organization_name }}</h1>
+  {% if pending %}<span class="badge text-bg-warning fs-6">{{ pending }} pending registration(s)</span>{% endif %}
+</div>
+<form class="row g-2 my-3" method="get">
+  <div class="col-auto">
+    <select name="status" class="form-select">
+      <option value="">All statuses</option>
+      {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Name</th><th>E-mail</th><th>Student no</th><th>Role</th><th>Tier</th><th>Status</th>
+    <th>Active</th><th>Penalty pts</th><th>Registered</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{% if u.role == 'member' and u.status == 'approved' %}<a href="{{ url_for('members.member_detail', user_id=u.user_id) }}">{{ u.full_name }}</a>{% else %}{{ u.full_name }}{% endif %}</td>
+      <td>{{ u.email }}</td><td>{{ u.student_no or '—' }}</td><td>{{ u.role }}</td><td>{{ u.tier_name or '—' }}</td>
+      <td><span class="badge text-bg-{{ {'pending': 'warning', 'approved': 'success', 'rejected': 'secondary'}[u.status] }}">{{ u.status }}</span></td>
+      <td>{{ 'yes' if u.is_active else 'no' }}</td><td>{{ points[u.user_id] }}</td><td>{{ u.created_at|dt }}</td>
+      <td class="text-nowrap">
+        {% if u.status == 'pending' %}
+          {{ post_button('auth.approve_user', u.user_id, 'Approve', 'btn-success') }}
+          {{ post_button('auth.reject_user', u.user_id, 'Reject', 'btn-outline-warning', 'Reject this registration?') }}
+        {% elif u.status == 'rejected' %}
+          {{ post_button('auth.approve_user', u.user_id, 'Approve', 'btn-outline-success') }}
+        {% else %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('auth.edit_user', user_id=u.user_id) }}">Role / tier</a>
+          {% if u.user_id != current_user.user_id %}
+            {% if u.is_active %}
+              {{ post_button('auth.deactivate_user', u.user_id, 'Deactivate', 'btn-outline-warning', 'Deactivate this account? Upcoming reservations will be cancelled.') }}
+            {% else %}
+              {{ post_button('auth.activate_user', u.user_id, 'Activate', 'btn-outline-success') }}
+            {% endif %}
+          {% endif %}
+        {% endif %}
+        {% if u.user_id != current_user.user_id %}
+          {{ post_button('auth.delete_user', u.user_id, 'Delete', 'btn-outline-danger', 'Delete this user permanently? Users with history can only be deactivated.') }}
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="10" class="text-muted">No users.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

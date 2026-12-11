@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Weekly quota (Q-03){% endblock %}
+{% block content %}
+{% if current_user.role == 'org_admin' %}{% set active = 'quota' %}{% include "auth/_nav.html" %}{% endif %}
+<h1 class="h3">Q-03 · Members above 80 % of their weekly hours</h1>
+<p class="text-muted">Booked hours this week (Monday–Sunday, cancelled and no-show reservations excluded) compared with the member's tier limit.</p>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Member</th><th>E-mail</th><th>Tier</th><th>Limit (h/week)</th><th>Booked (h)</th><th>Used</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.full_name }}</td><td>{{ r.email }}</td><td>{{ r.tier_name }}</td><td>{{ r.max_hours_per_week }}</td>
+        <td>{{ r.used_hours }}</td><td><span class="badge text-bg-{{ 'danger' if r.usage_percent >= 100 else 'warning' }}">{{ r.usage_percent }} %</span></td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted">No member is above 80 % this week.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<details><summary>SQL used</summary><pre class="bg-light p-2 small">{{ sql }}</pre></details>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<h1 class="h3">My profile</h1>
+<dl class="row col-md-8">
+  <dt class="col-sm-4">Organization</dt><dd class="col-sm-8">{{ current_user.organization_name }}</dd>
+  <dt class="col-sm-4">Role</dt><dd class="col-sm-8">{{ me.role }}</dd>
+  <dt class="col-sm-4">Membership tier</dt><dd class="col-sm-8">{{ me.tier_name or '—' }}</dd>
+  <dt class="col-sm-4">Student number</dt><dd class="col-sm-8">{{ me.student_no or '—' }}</dd>
+  <dt class="col-sm-4">Member since</dt><dd class="col-sm-8">{{ me.approved_at|dt }}</dd>
+</dl>
+<form method="post" class="col-md-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Full name</label>
+    <input name="full_name" class="form-control" required maxlength="100" value="{{ form.get('full_name', '') }}"></div>
+  <div class="mb-3"><label class="form-label">E-mail</label>
+    <input type="email" name="email" class="form-control" required maxlength="120" value="{{ form.get('email', '') }}"></div>
+  <button class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="{{ url_for('auth.change_password') }}">Change password</a>
+</form>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Edit user{% endblock %}
+{% block content %}
+<h1 class="h3">Role and tier · {{ user.full_name }}</h1>
+<p class="text-muted">{{ user.email }} · status {{ user.status }}</p>
+<form method="post" class="col-md-5">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Role</label>
+    <select name="role" class="form-select">
+      {% for r in roles %}<option value="{{ r }}" {{ 'selected' if form.get('role') == r }}>{{ r }}</option>{% endfor %}
+    </select></div>
+  <div class="mb-3"><label class="form-label">Membership tier</label>
+    <select name="tier_id" class="form-select" required>
+      {% for t in tiers %}<option value="{{ t.tier_id }}" {{ 'selected' if form.get('tier_id')|string == t.tier_id|string }}>{{ t.name }} — {{ t.max_active_reservations }} active · {{ t.max_hours_per_week }} h/week · {{ t.max_advance_days }} days ahead</option>{% endfor %}
+    </select></div>
+  <button class="btn btn-primary">Save</button>
+  <a class="btn btn-link" href="{{ url_for('auth.list_users') }}">Cancel</a>
+</form>
+{% endblock %}

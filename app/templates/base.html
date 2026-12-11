@@ -49,9 +49,9 @@
       </ul>
       <ul class="navbar-nav">
         {% if current_user.is_authenticated %}
-          <li class="nav-item"><span class="navbar-text me-3">
+          <li class="nav-item"><a class="nav-link me-2" href="{{ url_for('auth.profile') }}" title="My profile">
             {{ current_user.full_name }} · {{ current_user.role }} · {{ current_user.organization_name }}
-          </span></li>
+          </a></li>
           <li class="nav-item">
             <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -60,6 +60,7 @@
           </li>
         {% else %}
           <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.register') }}">Register</a></li>
           {% if dev_login_enabled %}
             <li class="nav-item"><a class="nav-link text-warning" href="{{ url_for('dev.login') }}">Dev login</a></li>
           {% endif %}

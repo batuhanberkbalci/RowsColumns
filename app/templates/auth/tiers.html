@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Membership tiers{% endblock %}
+{% block content %}
+{% set active = 'tiers' %}{% include "auth/_nav.html" %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Membership tiers</h1>
+  <a class="btn btn-primary" href="{{ url_for('auth.create_tier') }}">New tier</a>
+</div>
+<table class="table table-sm table-striped align-middle mt-3">
+  <thead><tr><th>Name</th><th>Max active reservations</th><th>Max hours / week</th><th>Max days in advance</th>
+    <th>Default</th><th>Users</th><th>Description</th><th></th></tr></thead>
+  <tbody>
+  {% for t in tiers %}
+    <tr><td>{{ t.name }}</td><td>{{ t.max_active_reservations }}</td><td>{{ t.max_hours_per_week }}</td>
+      <td>{{ t.max_advance_days }}</td><td>{{ '★ default' if t.is_default else '' }}</td><td>{{ t.member_count }}</td>
+      <td>{{ t.description or '' }}</td>
+      <td class="text-nowrap">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('auth.edit_tier', tier_id=t.tier_id) }}">Edit</a>
+        <form method="post" action="{{ url_for('auth.delete_tier', tier_id=t.tier_id) }}" class="d-inline"
+              onsubmit="return confirm('Delete this tier?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </td></tr>
+  {% else %}<tr><td colspan="8" class="text-muted">No tiers.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

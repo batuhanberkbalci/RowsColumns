@@ -193,3 +193,20 @@ def test_check_in_in_one_transaction_passes_at_commit(conn, cur, world):
                 (world["now"] + timedelta(hours=1), rid))
     with pytest.raises(errors.CheckViolation):
         conn.commit()                                                       # forgot status 'completed'
+
+
+
+def test_reassigning_session_cannot_orphan_completed_reservation(conn, cur, world):
+    """M2 feedback: the deferred trigger must validate the OLD reservation too."""
+    s = world["day"](-3)
+    cur.execute(INSERT_RES, (world["m2"], world["camera1"], s,
+                             s + timedelta(hours=1), "completed"))
+    new_id = cur.fetchone()["reservation_id"]
+    cur.execute("UPDATE usage_sessions SET reservation_id = %s WHERE reservation_id = %s",
+                (new_id, world["r_m1_past"]))
+    with pytest.raises(errors.CheckViolation):
+        conn.commit()
+    conn.rollback()
+    cur.execute("SELECT reservation_id FROM usage_sessions WHERE reservation_id = %s",
+                (world["r_m1_past"],))
+    assert cur.fetchone() is not None

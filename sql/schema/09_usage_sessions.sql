@@ -28,21 +28,24 @@ CREATE TABLE usage_sessions (
 CREATE OR REPLACE FUNCTION check_reservation_session_consistency() RETURNS trigger AS $$
 DECLARE
     rid      INT;
+    affected_ids INT[];
     r_status VARCHAR(20);
     s_exists BOOLEAN;
     s_open   BOOLEAN;
 BEGIN
-    IF TG_TABLE_NAME = 'reservations' THEN
-        rid := NEW.reservation_id;
-    ELSIF TG_OP = 'DELETE' THEN
-        rid := OLD.reservation_id;
+    IF TG_OP = 'DELETE' THEN
+        affected_ids := ARRAY[OLD.reservation_id];
+    ELSIF TG_OP = 'UPDATE' THEN
+        -- A session reassignment affects BOTH its old and new reservation.
+        affected_ids := ARRAY[OLD.reservation_id, NEW.reservation_id];
     ELSE
-        rid := NEW.reservation_id;
+        affected_ids := ARRAY[NEW.reservation_id];
     END IF;
 
+    FOREACH rid IN ARRAY affected_ids LOOP
     SELECT status INTO r_status FROM reservations WHERE reservation_id = rid;
     IF NOT FOUND THEN
-        RETURN NULL;  -- reservation deleted (its session goes with it, ON DELETE CASCADE)
+        CONTINUE;  -- reservation deleted (ON DELETE CASCADE)
     END IF;
 
     SELECT TRUE, checked_out_at IS NULL INTO s_exists, s_open
@@ -56,6 +59,7 @@ BEGIN
             USING ERRCODE = 'check_violation',
                   CONSTRAINT = 'trg_reservation_session_consistency';
     END IF;
+    END LOOP;
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;

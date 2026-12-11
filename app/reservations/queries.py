@@ -74,6 +74,25 @@ def get_reservation(cur, org_id, reservation_id):
     return cur.fetchone()
 
 
+def _lock_reservation_equipment(cur, org_id, reservation_id):
+    """Serialize physical usage and status changes on the same equipment.
+
+    Use the same equipment lock as booking and maintenance. Read reservation
+    state again AFTER acquiring it, not from a potentially stale snapshot.
+    """
+    cur.execute("""
+        SELECT e.equipment_id
+        FROM reservations r
+        JOIN equipment e ON e.equipment_id = r.equipment_id
+        JOIN locations l ON l.location_id = e.location_id
+        WHERE r.reservation_id = %s AND l.organization_id = %s
+        FOR UPDATE OF e
+    """, (reservation_id, org_id))
+    if cur.fetchone() is None:
+        return None
+    return get_reservation(cur, org_id, reservation_id)
+
+
 def list_my_reservations(cur, user_id, upcoming_only=False):
     """FR-11: the member's own reservations, newest first. upcoming_only -> booked and not started."""
     cur.execute(
@@ -342,14 +361,18 @@ def reschedule_reservation(cur, org_id, user_id, reservation_id, start_time, end
             cur.execute(
                 """
                 UPDATE reservations SET start_time = %s, end_time = %s
-                WHERE reservation_id = %s
+                WHERE reservation_id = %s AND status = 'booked'
+                  AND start_time > LOCALTIMESTAMP
                 RETURNING *
                 """,
                 (start_time, end_time, reservation_id),
             )
     except pg_errors.ExclusionViolation:
         raise _exclusion_guard()
-    return cur.fetchone()
+    row = cur.fetchone()
+    if row is None:
+        raise RuleViolation("Reservation changed; only upcoming booked reservations can be rescheduled.")
+    return row
 
 
 def _staff_role(cur, org_id, staff_id, location_manager_id):
@@ -374,7 +397,7 @@ def cancel_reservation(cur, org_id, reservation_id, by_user):
 
     Returns None when the reservation is not in the organization (-> 404).
     """
-    res = get_reservation(cur, org_id, reservation_id)
+    res = _lock_reservation_equipment(cur, org_id, reservation_id)
     if res is None:
         return None
     if res["user_id"] != by_user and _staff_role(cur, org_id, by_user, res["manager_id"]) is None:
@@ -393,7 +416,7 @@ def cancel_reservation(cur, org_id, reservation_id, by_user):
 # =============================================================================================
 
 def _staff_reservation(cur, org_id, reservation_id, staff_id):
-    res = get_reservation(cur, org_id, reservation_id)
+    res = _lock_reservation_equipment(cur, org_id, reservation_id)
     if res is None:
         return None
     if _staff_role(cur, org_id, staff_id, res["manager_id"]) is None:
@@ -413,6 +436,15 @@ def check_in(cur, org_id, reservation_id, staff_id, checked_in_at=None):
         raise RuleViolation("Check-in opens 15 minutes before the reservation starts.")
     if checked_in_at >= res["end_time"]:
         raise RuleViolation("The reservation has already ended; mark it as a no-show instead.")
+    # A previous booking may have ended on paper without its item being returned.
+    cur.execute("""
+        SELECT 1 FROM usage_sessions s
+        JOIN reservations r ON r.reservation_id = s.reservation_id
+        WHERE r.equipment_id = %s AND s.checked_out_at IS NULL
+        LIMIT 1
+    """, (res["equipment_id"],))
+    if cur.fetchone():
+        raise RuleViolation("Equipment has not been returned from its previous usage session.")
     try:
         with savepoint(cur):
             cur.execute(
@@ -439,7 +471,7 @@ def check_out(cur, org_id, reservation_id, return_condition, notes=None, checked
     if staff_id is not None:
         res = _staff_reservation(cur, org_id, reservation_id, staff_id)
     else:
-        res = get_reservation(cur, org_id, reservation_id)
+        res = _lock_reservation_equipment(cur, org_id, reservation_id)
     if res is None:
         return None
     if res["status"] != "checked_in":

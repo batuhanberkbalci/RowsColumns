@@ -381,3 +381,39 @@ def test_q05_utilization_counts_hours_and_no_shows(cur, world):
     assert rows["LAS-1"]["total_reservations"] == 2 and rows["LAS-1"]["no_shows"] == 1
     assert float(rows["LAS-1"]["no_show_rate"]) == 50.0 and float(rows["LAS-1"]["usage_hours"]) == 2.0
     assert rows["CAM-1"]["total_reservations"] == 0 and float(rows["CAM-1"]["no_show_rate"]) == 0
+
+
+
+def test_overdue_open_session_prevents_next_check_in(cur, world):
+    previous = running(cur, world, started_min_ago=180, hours=1)
+    following = running(cur, world, started_min_ago=30, hours=2)
+    q.check_in(cur, world["org_a"], previous["reservation_id"], world["manager_a"],
+               checked_in_at=previous["start_time"])
+    with pytest.raises(RuleViolation, match="has not been returned"):
+        q.check_in(cur, world["org_a"], following["reservation_id"], world["manager_a"])
+    q.check_out(cur, world["org_a"], previous["reservation_id"], "good",
+                staff_id=world["manager_a"])
+    assert q.check_in(cur, world["org_a"], following["reservation_id"], world["manager_a"])
+    cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
+def test_q05_rank_ties_and_category_reset(cur, world):
+    # The fixture's laser has two actual usage hours. Add a tied laser and an unused laser.
+    ids = []
+    for serial in ("LAS-TIE", "LAS-ZERO"):
+        cur.execute("""INSERT INTO equipment (category_id, location_id, name, serial_no)
+                       SELECT category_id, location_id, %s, %s FROM equipment WHERE equipment_id = %s
+                       RETURNING equipment_id""", (serial, serial, world["laser1"]))
+        ids.append(cur.fetchone()["equipment_id"])
+    s = world["day"](-4)
+    cur.execute("""INSERT INTO reservations (user_id, equipment_id, start_time, end_time, status)
+                   VALUES (%s, %s, %s, %s, 'completed') RETURNING reservation_id""",
+                (world["m1"], ids[0], s, s + timedelta(hours=2)))
+    rid = cur.fetchone()["reservation_id"]
+    cur.execute("""INSERT INTO usage_sessions (reservation_id, checked_in_at, checked_out_at, return_condition)
+                   VALUES (%s, %s, %s, 'good')""", (rid, s, s + timedelta(hours=2)))
+    rows = {r["equipment_id"]: r for r in q.utilization_report(cur, world["org_a"])}
+    assert rows[world["laser1"]]["category_rank"] == rows[ids[0]]["category_rank"] == 1
+    assert rows[ids[1]]["category_rank"] == 3
+    assert rows[world["camera1"]]["category_rank"] == 1
+    cur.execute("SET CONSTRAINTS ALL IMMEDIATE")

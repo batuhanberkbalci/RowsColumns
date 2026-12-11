@@ -36,3 +36,12 @@ obeying every booking rule — read it, the same logic goes into your booking ch
 ## 4 · Tests — schema (`end_time > start_time`, status CHECK, UNIQUE session per reservation), queries (each rejected case of FR-10, concurrency-free overlap check), routes
 
 ## 5 · M3 report rows — see `docs/m3-report-guide.md`
+
+
+## M3 integrity follow-up (Malek)
+- Validate both old and new reservation IDs when a usage session is reassigned.
+- Serialize check-in/out, cancellation and no-show operations with the equipment row lock.
+- Reject a check-in if an earlier physical usage session for the item remains open.
+- Recheck booked status in the rescheduling UPDATE after booking locks are acquired.
+- Add regression tests for session reassignment, overdue return and Q-05 ranking ties.
+- Run schema, query, route and seed consistency tests; record actual results in the report.

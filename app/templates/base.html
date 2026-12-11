@@ -8,7 +8,7 @@
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
-  <div class="container">
+  <div class="container-xxl">
     <a class="navbar-brand" href="{{ url_for('main.index') }}">Equipment Booking</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
       <span class="navbar-toggler-icon"></span>
@@ -19,44 +19,60 @@
         {# --- catalog (İsmail) --- #}
         <li class="nav-item"><a class="nav-link" href="{{ url_for('catalog.index') }}">Catalog</a></li>
         {% if current_user.is_authenticated %}
-          {# --- locations, categories (İsmail) --- #}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('locations.index') }}">Locations</a></li>
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('categories.index') }}">Categories</a></li>
-        {% endif %}
-        {% if current_user.is_authenticated %}
           {# --- reservations (Malek) --- #}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('reservations.index') }}">Reservations</a></li>
-          {# --- members (Batuhan) --- #}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('members.my_record') }}">My certifications &amp; penalties</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('reservations.manage' if current_user.is_staff else 'reservations.index') }}">Reservations</a></li>
           {% if current_user.is_staff %}
             {# --- equipment (Abdullah) --- #}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('equipment.index') }}">Equipment</a></li>
+          {% endif %}
+          {# --- locations, categories (İsmail) --- #}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('locations.index') }}">Locations</a></li>
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('categories.index') }}">Categories</a></li>
+          {% if current_user.is_staff %}
             {# --- members (Batuhan) --- #}
             <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Certifications &amp; penalties</a>
+              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Certificates &amp; penalties</a>
               <ul class="dropdown-menu">
-                <li><a class="dropdown-item" href="{{ url_for('members.list_certifications') }}">Certifications</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('members.list_certifications') }}">Certificates</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('members.certification_history') }}">Certificate history</a></li>
                 <li><a class="dropdown-item" href="{{ url_for('members.certification_risk') }}">Certification risk (Q-06)</a></li>
+                <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{{ url_for('members.list_penalties') }}">Penalties</a></li>
               </ul>
             </li>
           {% endif %}
           {% if current_user.role == 'org_admin' %}
             {# --- auth / admin (Beytullah) --- #}
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.index') }}">Users &amp; tiers</a></li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Users &amp; tiers</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{{ url_for('auth.list_users') }}">Users</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('auth.list_tiers') }}">Membership tiers</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('auth.quota') }}">Weekly quota (Q-03)</a></li>
+              </ul>
+            </li>
           {% endif %}
         {% endif %}
       </ul>
       <ul class="navbar-nav">
         {% if current_user.is_authenticated %}
-          <li class="nav-item"><a class="nav-link me-2" href="{{ url_for('auth.profile') }}" title="My profile">
-            {{ current_user.full_name }} · {{ current_user.role }} · {{ current_user.organization_name }}
-          </a></li>
-          <li class="nav-item">
-            <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-outline-light">Log out</button>
-            </form>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+              {{ current_user.full_name }} <span class="badge text-bg-secondary">{{ current_user.role.replace('_', ' ') }}</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><span class="dropdown-item-text small text-muted">{{ current_user.organization_name }}</span></li>
+              <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}">My profile</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('reservations.index') }}">My reservations</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('members.my_record') }}">My certificates &amp; penalties</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="dropdown-item">Log out</button>
+                </form>
+              </li>
+            </ul>
           </li>
         {% else %}
           <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a></li>
@@ -70,7 +86,7 @@
   </div>
 </nav>
 
-<main class="container mb-5">
+<main class="container-xxl mb-5">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
       <div class="alert alert-{{ {'message': 'info', 'error': 'danger'}.get(category, category) }} alert-dismissible fade show">

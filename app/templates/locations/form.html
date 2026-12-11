@@ -1,39 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Location{% endblock %}
+{% block title %}{{ 'Edit' if editing else 'New' }} location{% endblock %}
 {% block content %}
 {% set l = location or {} %}
-<h1>{{ 'Edit' if editing else 'New' }} location</h1>
-<form method="post" action=""><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label for="name">Name</label>
-  <input type="text" id="name" name="name" maxlength="100" required
-         value="{{ l.name or '' }}">
-
-  <label for="address">Address (building / room)</label>
-  <input type="text" id="address" name="address" maxlength="255" required
-         value="{{ l.address or '' }}">
-
-  <label for="opening_time">Opening time</label>
-  <input type="time" id="opening_time" name="opening_time" required
-         value="{{ (l.opening_time | string)[:5] if l.opening_time else '' }}">
-
-  <label for="closing_time">Closing time</label>
-  <input type="time" id="closing_time" name="closing_time" required
-         value="{{ (l.closing_time | string)[:5] if l.closing_time else '' }}">
-
-  <label for="manager_id">Lab manager</label>
-  <select id="manager_id" name="manager_id">
-    <option value="">- none -</option>
-    {% for m in managers %}
-      <option value="{{ m.user_id }}"
-        {% if (l.manager_id | string) == (m.user_id | string) %}selected{% endif %}>
-        {{ m.full_name }}
-      </option>
-    {% endfor %}
-  </select>
-
-  <p>
-    <button class="btn" type="submit">Save</button>
-    <a href="{{ url_for('locations.index') }}">Cancel</a>
-  </p>
+<h1 class="h3">{{ 'Edit location' if editing else 'New location' }}</h1>
+<form method="post" class="col-md-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label" for="name">Name</label>
+    <input type="text" class="form-control" id="name" name="name" maxlength="100" required value="{{ l.name or '' }}"></div>
+  <div class="mb-3"><label class="form-label" for="address">Address (building / room)</label>
+    <input type="text" class="form-control" id="address" name="address" maxlength="255" required value="{{ l.address or '' }}"></div>
+  <div class="row">
+    <div class="col mb-3"><label class="form-label" for="opening_time">Opening time</label>
+      <input type="time" class="form-control" id="opening_time" name="opening_time" required
+             value="{{ (l.opening_time | string)[:5] if l.opening_time else '' }}"></div>
+    <div class="col mb-3"><label class="form-label" for="closing_time">Closing time</label>
+      <input type="time" class="form-control" id="closing_time" name="closing_time" required
+             value="{{ (l.closing_time | string)[:5] if l.closing_time else '' }}"></div>
+  </div>
+  <div class="mb-3"><label class="form-label" for="manager_id">Lab manager</label>
+    <select class="form-select" id="manager_id" name="manager_id">
+      <option value="">— none —</option>
+      {% for m in managers %}
+        <option value="{{ m.user_id }}" {% if (l.manager_id | string) == (m.user_id | string) %}selected{% endif %}>{{ m.full_name }}</option>
+      {% endfor %}
+    </select>
+    <div class="form-text">Only active lab managers of your organization can manage a location
+      (checked by the database: <code>fk_locations_manager_same_org</code>, <code>trg_locations_manager_role</code>).</div>
+  </div>
+  <button class="btn btn-primary" type="submit">Save</button>
+  <a class="btn btn-link" href="{{ url_for('locations.index') }}">Cancel</a>
 </form>
 {% endblock %}

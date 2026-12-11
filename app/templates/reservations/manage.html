@@ -19,16 +19,19 @@
     </select>
   </div>
   <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button>
-    <a class="btn btn-link" href="{{ url_for('reservations.manage', day=now.date().isoformat()) }}">Today</a></div>
+    <a class="btn btn-link" href="{{ url_for('reservations.manage', day=now.date().isoformat()) }}">Today</a>
+    <a class="btn btn-link" href="{{ url_for('reservations.manage') }}">Upcoming</a>
+    <a class="btn btn-link" href="{{ url_for('reservations.manage', all=1) }}">All (incl. history)</a></div>
 </form>
+<p class="text-muted small">{{ rows|length }} reservation(s){{ ' from today on' if from_day else '' }}.</p>
 {% set here = request.full_path %}
 <table class="table table-sm table-striped align-middle">
-  <thead><tr><th>#</th><th>Member</th><th>Item</th><th>Location</th><th>Start</th><th>End</th><th>Status</th><th>In / out</th><th></th></tr></thead>
+  <thead><tr><th>#</th><th>Member</th><th>Item</th><th>Location</th><th>When</th><th>Status</th><th>Checked in / out</th><th></th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr><td>{{ r.reservation_id }}</td><td>{{ r.full_name }}</td><td>{{ r.equipment_name }}</td><td>{{ r.location_name }}</td>
-      <td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td><td>{{ status_badge(r.status) }}</td>
-      <td class="small">{{ r.checked_in_at|dt if r.checked_in_at else '' }}{% if r.checked_out_at %} → {{ r.checked_out_at|dt }} ({{ r.return_condition }}){% endif %}</td>
+      <td class="text-nowrap">{{ r.start_time|dt }}–{{ r.end_time.strftime('%H:%M') }}</td><td>{{ status_badge(r.status) }}</td>
+      <td class="small text-nowrap">{{ r.checked_in_at.strftime('%H:%M') if r.checked_in_at else '' }}{% if r.checked_out_at %} → {{ r.checked_out_at.strftime('%H:%M') }} · {{ r.return_condition.replace('_', ' ') }}{% endif %}</td>
       <td class="text-nowrap">
         {% if r.status == 'booked' %}
           {% if r.start_time - early <= now < r.end_time %}{{ post('reservations.check_in', r.reservation_id, 'Check in', 'btn-success', next=here) }}{% endif %}
@@ -36,6 +39,9 @@
           {% if r.start_time > now %}{{ post('reservations.cancel', r.reservation_id, 'Cancel', 'btn-outline-secondary', 'Cancel this reservation?', next=here) }}{% endif %}
         {% elif r.status == 'checked_in' %}
           <a class="btn btn-sm btn-primary" href="{{ url_for('reservations.check_out', reservation_id=r.reservation_id) }}">Check out</a>
+        {% endif %}
+        {% if current_user.role == 'org_admin' %}
+          {{ post('reservations.delete', r.reservation_id, 'Delete', 'btn-outline-danger', 'Delete this reservation? Used or missed reservations are kept as history.', next=here) }}
         {% endif %}
       </td></tr>
   {% else %}<tr><td colspan="9" class="text-muted">No reservations match.</td></tr>{% endfor %}

@@ -8,6 +8,7 @@
     POST     /reservations/<id>/check-in        location manager / admin -> INSERT usage_sessions  FR-12
     GET/POST /reservations/<id>/check-out       location manager / admin -> return condition       FR-12
     POST     /reservations/<id>/no-show         location manager / admin                           FR-12
+    POST     /reservations/<id>/delete          admin; history (used / missed) is kept by the DB    FR-11
     GET      /reservations/usage                usage history per user / per item (member: own)    FR-12
     GET      /reservations/utilization          Q-05 utilization report (staff)                    FR-12
 """
@@ -75,17 +76,21 @@ def manage():
         day = date.fromisoformat(day_raw) if day_raw else None
     except ValueError:
         day = None
+    show_all = request.args.get("all") == "1"
     with cursor() as cur:
+        now = q.db_now(cur)
+        # default view: today and upcoming; a day / status filter or ?all=1 shows the history too
+        from_day = None if (day or status or show_all) else now.date()
         rows = q.list_location_reservations(cur, current_org_id(), current_user.user_id,
                                             all_locations=current_user.role == "org_admin",
-                                            status=status, day=day)
-        now = q.db_now(cur)
+                                            status=status, day=day, from_day=from_day)
     suggestion = None
     if request.args.get("penalty_reason") in ("damage", "late_return"):
         suggestion = {"user_id": request.args.get("penalty_user", type=int),
                       "reservation_id": request.args.get("penalty_reservation", type=int),
                       "reason": request.args["penalty_reason"]}
-    return render_template("reservations/manage.html", rows=rows, status=status, day=day,
+    return render_template("reservations/manage.html", rows=rows, status=status, day=day, show_all=show_all,
+                           from_day=from_day,
                            statuses=q.STATUSES, now=now, early=q.CHECK_IN_EARLY, grace=q.NO_SHOW_GRACE,
                            suggestion=suggestion)
 
@@ -162,6 +167,22 @@ def cancel(reservation_id):
     else:
         flash("Reservation cancelled.", "warning")
     return _back()
+
+
+@bp.route("/<int:reservation_id>/delete", methods=["POST"])
+@login_required
+@role_required("org_admin")
+def delete(reservation_id):
+    try:
+        with transaction() as cur:
+            row = q.delete_reservation(cur, current_org_id(), reservation_id)
+        if row is None:
+            abort(404)
+    except RuleViolation as e:
+        flash(str(e), "danger")
+    else:
+        flash(f"Reservation #{reservation_id} deleted.", "info")
+    return _back("reservations.manage")
 
 
 # --------------------------------------------------------------------------------------------

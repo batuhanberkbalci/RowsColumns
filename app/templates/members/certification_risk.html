@@ -3,21 +3,26 @@
 {% block content %}
 <h1 class="h3">Certification risk <small class="text-muted">Q-06</small></h1>
 <p>Upcoming reservations on training-required equipment where the member's certificate is missing, revoked
-   or expires before the reservation ends — with the member's total penalty points. Contact these members.</p>
+   or expires before the reservation ends — with the member's total penalty points and the last change of the
+   certificate from its history (who revoked / shortened / deleted it, and when). Contact these members.</p>
 <table class="table table-sm table-striped">
-  <thead><tr><th>Reservation</th><th>Start</th><th>End</th><th>Member</th><th>Equipment</th><th>Category</th>
-             <th>Risk</th><th>Cert. expires</th><th>Penalty points</th></tr></thead>
+  <thead><tr><th>Reservation</th><th>When</th><th>Member</th><th>Equipment</th><th>Category</th>
+             <th>Risk</th><th>Cert. expires</th><th>Last certificate change</th><th>Penalty points</th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
-      <td>#{{ r.reservation_id }}</td><td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td>
+      <td>#{{ r.reservation_id }}</td><td class="text-nowrap">{{ r.start_time|dt }}–{{ r.end_time.strftime('%H:%M') }}</td>
       <td><a href="{{ url_for('members.member_detail', user_id=r.user_id) }}">{{ r.full_name }}</a></td>
       <td>{{ r.equipment_name }}</td><td>{{ r.category_name }}</td>
-      <td><span class="badge text-bg-{{ 'danger' if r.risk != 'expires_before_end' else 'warning' }}">{{ r.risk }}</span></td>
-      <td>{{ r.expires_at|dt if r.expires_at else '—' }}</td><td>{{ r.penalty_points }}</td>
+      <td><span class="badge text-bg-{{ 'danger' if r.risk != 'expires_before_end' else 'warning' }}">{{ r.risk.replace('_', ' ') }}</span></td>
+      <td>{{ r.expires_at|dt if r.expires_at else '—' }}</td>
+      <td>{% if r.last_action %}<a href="{{ url_for('members.certification_history', user_id=r.user_id, category_id=r.category_id) }}">{{ r.last_action }}</a>
+          {{ r.last_changed_at|dt }}{% if r.last_changed_by %} · {{ r.last_changed_by }}{% endif %}{% else %}never certified{% endif %}</td>
+      <td>{{ r.penalty_points }}</td>
     </tr>
   {% else %}<tr><td colspan="9" class="text-muted">No reservations at risk.</td></tr>{% endfor %}
   </tbody>
 </table>
-<details class="mt-4"><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
+<p class="text-muted small mb-1 mt-4">Query owner: Batuhan Berk Balcı (Q-06)</p>
+<details><summary>SQL used</summary><pre class="small bg-light p-2">{{ sql }}</pre></details>
 {% endblock %}

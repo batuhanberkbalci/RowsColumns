@@ -55,6 +55,16 @@
       <td class="text-nowrap">
         <a class="btn btn-sm btn-outline-primary" href="{{ url_for('equipment.edit', equipment_id=i.equipment_id) }}">Edit</a>
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('equipment.history', equipment_id=i.equipment_id) }}">Maintenance</a>
+        {% if i.status != 'retired' %}
+        <form method="post" action="{{ url_for('equipment.retire', equipment_id=i.equipment_id) }}" class="d-inline"
+              onsubmit="return confirm('Retire this item? It can no longer be booked.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-warning">Retire</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('equipment.delete', equipment_id=i.equipment_id) }}" class="d-inline"
+              onsubmit="return confirm('Delete this item permanently? Items with reservations or maintenance history cannot be deleted.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
       </td>
     </tr>
   {% else %}

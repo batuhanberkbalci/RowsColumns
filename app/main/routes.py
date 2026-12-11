@@ -1,4 +1,5 @@
 from flask import jsonify, render_template
+from flask_login import current_user
 
 from app.db import cursor
 from app.main import bp
@@ -7,10 +8,14 @@ from app.main import queries as q
 
 @bp.route("/")
 def index():
-    """Home page. Lists organizations with a raw SQL SELECT (evidence of Flask -> DB connectivity)."""
+    """Home page. Guests see the organization names (to register / browse a catalog); a logged-in user
+    sees only their own organization (BR-0: organizations never see each other's data)."""
     with cursor() as cur:
+        if current_user.is_authenticated:
+            return render_template("main/index.html", overview=q.organization_overview(cur, current_user.organization_id),
+                                   organizations=None)
         organizations = q.list_organizations(cur)
-    return render_template("main/index.html", organizations=organizations)
+    return render_template("main/index.html", organizations=organizations, overview=None)
 
 
 @bp.route("/health/db")

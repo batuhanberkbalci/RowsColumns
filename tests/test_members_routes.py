@@ -151,3 +151,28 @@ def test_risk_page_shows_q06_rows(client, login, world):
     login(client, world["manager_a"])
     resp = client.get("/members/certifications/risk")
     assert resp.status_code == 200 and b"missing" in resp.data
+
+
+def test_certificate_history_pages_and_revoking_twice(client, login, world, conn, cur):
+    login(client, world["manager_a"])
+    expires = (world["today"] + timedelta(days=60)).isoformat()
+    client.post("/members/certifications/new", data={"user_id": world["m1"], "category_id": world["laser"], "expires_at": expires})
+    client.post(f"/members/certifications/{world['m1']}/{world['laser']}/revoke")
+    resp = client.post(f"/members/certifications/{world['m1']}/{world['laser']}/revoke", follow_redirects=True)
+    assert "already revoked" in resp.get_data(as_text=True)
+    page = client.get("/members/certifications/history").get_data(as_text=True)
+    assert "granted" in page and "revoked" in page and "Manager" in page      # who did it
+    assert "revoked" in client.get(f"/members/users/{world['m1']}").get_data(as_text=True)
+    login(client, world["m1"])
+    assert "Certificate history" in client.get("/members/me").get_data(as_text=True)
+    assert client.get("/members/certifications/history").status_code == 403
+
+
+def test_q06_shows_the_last_certificate_change(client, login, world, conn, cur):
+    login(client, world["manager_a"])
+    # m1 books laser on day 5 (world); give a certificate, then revoke it -> Q-06 lists 'revoked' with history
+    client.post("/members/certifications/new", data={"user_id": world["m1"], "category_id": world["laser"]})
+    client.post(f"/members/certifications/{world['m1']}/{world['laser']}/revoke")
+    rows = q.certification_risk(cur, world["org_a"])
+    row = [r for r in rows if r["user_id"] == world["m1"]][0]
+    assert row["risk"] == "revoked" and row["last_action"] == "revoked" and row["last_changed_by"] == "Manager"

@@ -152,3 +152,30 @@ def test_utilization_page(client, login, world):
     login(client, world["manager_a"])
     page = html(client.get("/reservations/utilization"))
     assert "Q-05" in page and "RANK() OVER" in page and "LAS-1" in page
+
+
+def test_admin_delete_reservation_history_is_refused_by_the_database(client, login, world, conn, cur):
+    """A delete button exists for every reservation; the DB trigger refuses to delete used ones."""
+    login(client, world["admin_a"])
+    page = html(client.get("/reservations/manage?all=1"))
+    assert f"/reservations/{world['r_m1_past']}/delete" in page
+    resp = client.post(f"/reservations/{world['r_m1_past']}/delete", follow_redirects=True)
+    assert "database refuses to delete it" in html(resp)
+    conn.rollback()
+    cur.execute("SELECT COUNT(*) AS n FROM reservations WHERE reservation_id = %s", (world["r_m1_past"],))
+    assert cur.fetchone()["n"] == 1
+    client.post(f"/reservations/{world['r_m2_camera']}/delete")           # booked: can be removed
+    conn.rollback()
+    cur.execute("SELECT COUNT(*) AS n FROM reservations WHERE reservation_id = %s", (world["r_m2_camera"],))
+    assert cur.fetchone()["n"] == 0
+    login(client, world["manager_a"])
+    assert client.post(f"/reservations/{world['r_m2_future']}/delete").status_code == 403
+    login(client, world["admin_b"])
+    assert client.post(f"/reservations/{world['r_m2_future']}/delete").status_code == 404
+
+
+def test_manage_page_defaults_to_upcoming(client, login, world):
+    login(client, world["manager_a"])
+    assert f"<td>{world['r_m1_past']}</td>" not in html(client.get("/reservations/manage"))
+    assert f"<td>{world['r_m1_future']}</td>" in html(client.get("/reservations/manage"))
+    assert f"<td>{world['r_m1_past']}</td>" in html(client.get("/reservations/manage?all=1"))

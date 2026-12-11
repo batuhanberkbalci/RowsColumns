@@ -2,40 +2,41 @@
 {% block title %}Equipment categories{% endblock %}
 {% block content %}
 {% set can_manage = current_user.role in ('org_admin', 'lab_manager') %}
-<div class="top">
-  <h1>Equipment categories</h1>
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Equipment categories</h1>
   {% if can_manage %}
-    <a class="btn" href="{{ url_for('categories.create') }}">New category</a>
+    <a class="btn btn-primary" href="{{ url_for('categories.create') }}">New category</a>
   {% endif %}
 </div>
-
-<table>
-  <tr>
-    <th>Name</th><th>Max session</th><th>Training</th>
-    <th>Maintenance every</th><th></th>
-  </tr>
+<p class="text-muted">A category still used by equipment cannot be deleted (foreign key <code>ON DELETE RESTRICT</code>).</p>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Name</th><th>Description</th><th>Max session</th><th>Training</th><th>Maintenance every</th>
+    {% if can_manage %}<th></th>{% endif %}</tr></thead>
+  <tbody>
   {% for c in categories %}
-  <tr>
-    <td>{{ c.name }}</td>
-    <td>{{ c.max_session_hours }} h</td>
-    <td>{{ 'Required' if c.requires_training else '-' }}</td>
-    <td>
-      {% if c.maintenance_interval_hours %}{{ c.maintenance_interval_hours }} h of use
-      {% else %}-{% endif %}
-    </td>
-    <td>
+    <tr>
+      <td>{{ c.name }}</td>
+      <td class="small text-muted">{{ c.description or '' }}</td>
+      <td>{{ c.max_session_hours }} h</td>
+      <td>{% if c.requires_training %}<span class="badge text-bg-warning">certificate required</span>{% else %}—{% endif %}</td>
+      <td>{{ c.maintenance_interval_hours ~ ' h of use' if c.maintenance_interval_hours else '—' }}</td>
       {% if can_manage %}
-        <a class="btn" href="{{ url_for('categories.edit', category_id=c.category_id) }}">Edit</a>
-        <form class="inline" method="post"
-              action="{{ url_for('categories.delete', category_id=c.category_id) }}"
-              onsubmit="return confirm('Delete this category?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn danger">Delete</button>
+      <td class="text-nowrap">
+        {% if c.requires_training %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('members.certified_members', category_id=c.category_id) }}">Certified</a>
+        {% endif %}
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('categories.edit', category_id=c.category_id) }}">Edit</a>
+        <form class="d-inline" method="post" action="{{ url_for('categories.delete', category_id=c.category_id) }}"
+              onsubmit="return confirm('Delete this category?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
         </form>
+      </td>
       {% endif %}
-    </td>
-  </tr>
+    </tr>
   {% else %}
-  <tr><td colspan="5">No categories yet.</td></tr>
+    <tr><td colspan="6" class="text-muted">No categories yet.</td></tr>
   {% endfor %}
+  </tbody>
 </table>
 {% endblock %}

@@ -12,30 +12,30 @@
 </div>
 <h2 class="h5 mt-3">Upcoming and current</h2>
 <table class="table table-sm align-middle">
-  <thead><tr><th>#</th><th>Item</th><th>Location</th><th>Start</th><th>End</th><th>Hours</th><th>Status</th><th>Purpose</th><th></th></tr></thead>
+  <thead><tr><th>#</th><th>Item</th><th>Location</th><th>When</th><th>Hours</th><th>Status</th><th>Purpose</th><th></th></tr></thead>
   <tbody>
   {% for r in upcoming %}
     <tr><td>{{ r.reservation_id }}</td>
       <td><a href="{{ url_for('catalog.item', equipment_id=r.equipment_id) }}">{{ r.equipment_name }}</a> <span class="text-muted small">{{ r.category_name }}</span></td>
-      <td>{{ r.location_name }}</td><td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td><td>{{ r.hours }}</td>
+      <td>{{ r.location_name }}</td><td class="text-nowrap">{{ r.start_time|dt }}–{{ r.end_time.strftime('%H:%M') }}</td><td>{{ r.hours }}</td>
       <td>{{ status_badge(r.status) }}</td><td>{{ r.purpose or '' }}</td>
       <td class="text-nowrap">
         {% if r.status == 'booked' and r.start_time > now %}
-          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reservations.reschedule', reservation_id=r.reservation_id) }}">Reschedule</a>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('reservations.reschedule', reservation_id=r.reservation_id) }}">Reschedule</a>
           {{ post('reservations.cancel', r.reservation_id, 'Cancel', 'btn-outline-danger', 'Cancel this reservation?') }}
         {% endif %}
       </td></tr>
-  {% else %}<tr><td colspan="9" class="text-muted">No upcoming reservations.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="8" class="text-muted">No upcoming reservations.</td></tr>{% endfor %}
   </tbody>
 </table>
 <h2 class="h5 mt-4">History</h2>
 <table class="table table-sm table-striped">
-  <thead><tr><th>#</th><th>Item</th><th>Start</th><th>End</th><th>Status</th><th>Checked in</th><th>Checked out</th><th>Returned</th></tr></thead>
+  <thead><tr><th>#</th><th>Item</th><th>When</th><th>Status</th><th>Checked in</th><th>Checked out</th><th>Returned</th></tr></thead>
   <tbody>
   {% for r in past %}
-    <tr><td>{{ r.reservation_id }}</td><td>{{ r.equipment_name }}</td><td>{{ r.start_time|dt }}</td><td>{{ r.end_time|dt }}</td>
+    <tr><td>{{ r.reservation_id }}</td><td>{{ r.equipment_name }}</td><td class="text-nowrap">{{ r.start_time|dt }}–{{ r.end_time.strftime('%H:%M') }}</td>
       <td>{{ status_badge(r.status) }}</td><td>{{ r.checked_in_at|dt }}</td><td>{{ r.checked_out_at|dt }}</td><td>{{ r.return_condition or '—' }}</td></tr>
-  {% else %}<tr><td colspan="8" class="text-muted">No past reservations.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="7" class="text-muted">No past reservations.</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "members/_macros.html" import history_table with context %}
+{% block title %}Certificate history{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Certificate history</h1>
+  <a class="btn btn-outline-secondary" href="{{ url_for('members.list_certifications') }}">Current certificates</a>
+</div>
+<p class="text-muted">Every grant, renewal, revocation and deletion is logged by the database trigger
+  <code>trg_certification_history</code>, so the earlier state of a certificate is never lost.</p>
+<form class="row g-2 my-3" method="get">
+  <div class="col-auto"><select name="user_id" class="form-select">
+    <option value="">All members</option>
+    {% for m in members %}<option value="{{ m.user_id }}" {{ 'selected' if selected_user == m.user_id }}>{{ m.full_name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-auto"><select name="category_id" class="form-select">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if selected_category == c.category_id }}>{{ c.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+{{ history_table(rows) }}
+{% endblock %}

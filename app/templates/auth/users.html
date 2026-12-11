@@ -24,14 +24,14 @@
 </form>
 <table class="table table-sm table-striped align-middle">
   <thead><tr><th>Name</th><th>E-mail</th><th>Student no</th><th>Role</th><th>Tier</th><th>Status</th>
-    <th>Active</th><th>Penalty pts</th><th>Registered</th><th></th></tr></thead>
+    <th>Active</th><th>Points</th><th>Registered</th><th></th></tr></thead>
   <tbody>
   {% for u in users %}
     <tr>
       <td>{% if u.role == 'member' and u.status == 'approved' %}<a href="{{ url_for('members.member_detail', user_id=u.user_id) }}">{{ u.full_name }}</a>{% else %}{{ u.full_name }}{% endif %}</td>
       <td>{{ u.email }}</td><td>{{ u.student_no or '—' }}</td><td>{{ u.role }}</td><td>{{ u.tier_name or '—' }}</td>
       <td><span class="badge text-bg-{{ {'pending': 'warning', 'approved': 'success', 'rejected': 'secondary'}[u.status] }}">{{ u.status }}</span></td>
-      <td>{{ 'yes' if u.is_active else 'no' }}</td><td>{{ points[u.user_id] }}</td><td>{{ u.created_at|dt }}</td>
+      <td>{{ 'yes' if u.is_active else 'no' }}</td><td>{{ points[u.user_id] }}</td><td class="text-nowrap">{{ u.created_at.strftime('%d.%m.%Y') }}</td>
       <td class="text-nowrap">
         {% if u.status == 'pending' %}
           {{ post_button('auth.approve_user', u.user_id, 'Approve', 'btn-success') }}
@@ -39,18 +39,14 @@
         {% elif u.status == 'rejected' %}
           {{ post_button('auth.approve_user', u.user_id, 'Approve', 'btn-outline-success') }}
         {% else %}
-          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('auth.edit_user', user_id=u.user_id) }}">Role / tier</a>
-          {% if u.user_id != current_user.user_id %}
-            {% if u.is_active %}
-              {{ post_button('auth.deactivate_user', u.user_id, 'Deactivate', 'btn-outline-warning', 'Deactivate this account? Upcoming reservations will be cancelled.') }}
-            {% else %}
-              {{ post_button('auth.activate_user', u.user_id, 'Activate', 'btn-outline-success') }}
-            {% endif %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('auth.edit_user', user_id=u.user_id) }}">Role / tier</a>
+          {% if u.is_active %}
+            {{ post_button('auth.deactivate_user', u.user_id, 'Deactivate', 'btn-outline-warning', 'Deactivate this account? Upcoming reservations will be cancelled.') }}
+          {% else %}
+            {{ post_button('auth.activate_user', u.user_id, 'Activate', 'btn-outline-success') }}
           {% endif %}
         {% endif %}
-        {% if u.user_id != current_user.user_id %}
-          {{ post_button('auth.delete_user', u.user_id, 'Delete', 'btn-outline-danger', 'Delete this user permanently? Users with history can only be deactivated.') }}
-        {% endif %}
+        {{ post_button('auth.delete_user', u.user_id, 'Delete', 'btn-outline-danger', 'Delete this user permanently? Users with history can only be deactivated.') }}
       </td>
     </tr>
   {% else %}<tr><td colspan="10" class="text-muted">No users.</td></tr>{% endfor %}

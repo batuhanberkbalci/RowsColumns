@@ -56,10 +56,12 @@ def _choice_or_none(value, allowed):
 def my_record():
     with cursor() as cur:
         certifications = q.my_certifications(cur, current_user.user_id)
+        history = q.certification_history(cur, current_user.organization_id, user_id=current_user.user_id)
         penalties = q.my_penalties(cur, current_user.user_id)
         total_points = q.total_penalty_points(cur, current_user.user_id)
     return render_template(
         "members/my_record.html",
+        history=history,
         certifications=certifications,
         penalties=penalties,
         total_points=total_points,
@@ -74,11 +76,13 @@ def member_detail(user_id):
     with cursor() as cur:
         member = or_404(q.get_org_member(cur, org_id, user_id))
         certifications = q.list_certifications(cur, org_id, user_id=user_id)
+        history = q.certification_history(cur, org_id, user_id=user_id)
         penalties = q.list_penalties(cur, org_id, user_id=user_id)
         total_points = q.total_penalty_points(cur, user_id)
     return render_template(
         "members/member_detail.html",
         member=member,
+        history=history,
         certifications=certifications,
         penalties=penalties,
         total_points=total_points,
@@ -163,8 +167,12 @@ def renew_certification(user_id, category_id):
 @login_required
 @role_required(*STAFF_ROLES)
 def revoke_certification(user_id, category_id):
-    with transaction() as cur:
-        row = q.revoke_certification(cur, current_org_id(), user_id, category_id)
+    try:
+        with transaction() as cur:
+            row = q.revoke_certification(cur, current_org_id(), user_id, category_id)
+    except RuleViolation as e:
+        flash(str(e), "danger")
+        return redirect(url_for("members.list_certifications"))
     or_404(row)
     flash("Certificate revoked.", "warning")
     return redirect(request.form.get("next") or url_for("members.list_certifications"))
@@ -191,6 +199,21 @@ def certified_members(category_id):
         category = or_404(q.get_category(cur, org_id, category_id))
         members = q.certified_members(cur, org_id, category_id)
     return render_template("members/certified_members.html", category=category, members=members)
+
+
+@bp.route("/certifications/history")
+@login_required
+@role_required(*STAFF_ROLES)
+def certification_history():
+    org_id = current_org_id()
+    user_id = request.args.get("user_id", type=int)
+    category_id = request.args.get("category_id", type=int)
+    with cursor() as cur:
+        rows = q.certification_history(cur, org_id, user_id=user_id, category_id=category_id)
+        members = q.list_org_members(cur, org_id)
+        categories = q.list_training_categories(cur, org_id)
+    return render_template("members/certification_history.html", rows=rows, members=members,
+                           categories=categories, selected_user=user_id, selected_category=category_id)
 
 
 @bp.route("/certifications/risk")

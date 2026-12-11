@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "members/_macros.html" import validity_badge, penalty_rows %}
+{% from "members/_macros.html" import validity_badge, penalty_rows, history_table with context %}
 {% block title %}{{ member.full_name }}{% endblock %}
 {% block content %}
 <h1 class="h3">{{ member.full_name }}</h1>
@@ -18,6 +18,8 @@
   {% else %}<tr><td colspan="4" class="text-muted">None.</td></tr>{% endfor %}
   </tbody>
 </table>
+<h2 class="h5 mt-3">Certificate history</h2>
+{{ history_table(history, show_member=False) }}
 <h2 class="h5 mt-3">Penalties <span class="badge text-bg-dark">{{ total_points }} points</span></h2>
 {{ penalty_rows(penalties, show_member=False, admin=current_user.role == 'org_admin') }}
 {% endblock %}

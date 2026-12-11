@@ -1,36 +1,38 @@
 {% extends "base.html" %}
 {% block title %}Locations{% endblock %}
 {% block content %}
-<div class="top">
-  <h1>Locations</h1>
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Locations</h1>
   {% if current_user.role == 'org_admin' %}
-    <a class="btn" href="{{ url_for('locations.create') }}">New location</a>
+    <a class="btn btn-primary" href="{{ url_for('locations.create') }}">New location</a>
   {% endif %}
 </div>
-
-<table>
-  <tr>
-    <th>Name</th><th>Address</th><th>Hours</th><th>Manager</th><th></th>
-  </tr>
+<p class="text-muted">Opening hours limit when equipment at the location can be booked. A location that still houses
+  equipment cannot be deleted (foreign key <code>ON DELETE RESTRICT</code>).</p>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Name</th><th>Address</th><th>Opening hours</th><th>Lab manager</th>
+    {% if current_user.role == 'org_admin' %}<th></th>{% endif %}</tr></thead>
+  <tbody>
   {% for l in locations %}
-  <tr>
-    <td>{{ l.name }}</td>
-    <td>{{ l.address }}</td>
-    <td>{{ l.opening_time.strftime('%H:%M') }} - {{ l.closing_time.strftime('%H:%M') }}</td>
-    <td>{{ l.manager_name or '-' }}</td>
-    <td>
+    <tr>
+      <td>{{ l.name }}</td>
+      <td>{{ l.address }}</td>
+      <td>{{ l.opening_time.strftime('%H:%M') }}–{{ l.closing_time.strftime('%H:%M') }}</td>
+      <td>{{ l.manager_name or '—' }}</td>
       {% if current_user.role == 'org_admin' %}
-        <a class="btn" href="{{ url_for('locations.edit', location_id=l.location_id) }}">Edit</a>
-        <form class="inline" method="post"
-              action="{{ url_for('locations.delete', location_id=l.location_id) }}"
-              onsubmit="return confirm('Delete this location?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn danger">Delete</button>
+      <td class="text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('locations.edit', location_id=l.location_id) }}">Edit</a>
+        <form class="d-inline" method="post" action="{{ url_for('locations.delete', location_id=l.location_id) }}"
+              onsubmit="return confirm('Delete this location?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
         </form>
+      </td>
       {% endif %}
-    </td>
-  </tr>
+    </tr>
   {% else %}
-  <tr><td colspan="5">No locations yet.</td></tr>
+    <tr><td colspan="5" class="text-muted">No locations yet.</td></tr>
   {% endfor %}
+  </tbody>
 </table>
 {% endblock %}

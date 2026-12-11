@@ -24,7 +24,7 @@
       <td>{{ p.notes or '' }}</td>
       {% if admin %}
       <td class="text-nowrap">
-        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('members.edit_penalty', penalty_id=p.penalty_id) }}">Edit</a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('members.edit_penalty', penalty_id=p.penalty_id) }}">Edit</a>
         <form method="post" action="{{ url_for('members.delete_penalty', penalty_id=p.penalty_id) }}" class="d-inline"
               onsubmit="return confirm('Remove this penalty?');">
           {{ csrf() }}<button class="btn btn-sm btn-outline-danger">Delete</button>
@@ -35,6 +35,23 @@
   {% else %}
     <tr><td colspan="9" class="text-muted">No penalties.</td></tr>
   {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro history_table(rows, show_member=True) %}
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>When</th>{% if show_member %}<th>Member</th>{% endif %}<th>Category</th><th>Change</th>
+    <th>Granted</th><th>Expires</th><th>Status after</th><th>By</th></tr></thead>
+  <tbody>
+  {% for h in rows %}
+    {%- set cls = {'granted': 'success', 'renewed': 'primary', 'updated': 'warning', 'revoked': 'danger', 'deleted': 'dark'}[h.action] -%}
+    <tr><td>{{ h.changed_at|dt }}</td>
+      {% if show_member %}<td><a href="{{ url_for('members.member_detail', user_id=h.user_id) }}">{{ h.full_name }}</a></td>{% endif %}
+      <td>{{ h.category_name }}</td><td><span class="badge text-bg-{{ cls }}">{{ h.action }}</span></td>
+      <td>{{ h.granted_at|dt }}</td><td>{{ h.expires_at|dt if h.expires_at else 'no expiry' }}</td>
+      <td>{{ h.status }}</td><td>{{ h.changed_by_name or '—' }}</td></tr>
+  {% else %}<tr><td colspan="8" class="text-muted">No changes recorded.</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endmacro %}

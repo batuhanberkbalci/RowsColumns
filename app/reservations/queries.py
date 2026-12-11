@@ -107,10 +107,11 @@ def list_my_reservations(cur, user_id, upcoming_only=False):
     return cur.fetchall()
 
 
-def list_location_reservations(cur, org_id, manager_id, all_locations=False, status=None, day=None):
+def list_location_reservations(cur, org_id, manager_id, all_locations=False, status=None, day=None,
+                               from_day=None):
     """FR-11: reservations at the locations a lab manager manages (an admin: all locations).
 
-    Optional filters: status, day (a date). Ordered by start time.
+    Optional filters: status, day (one date), from_day (that date and later). Ordered by start time.
     """
     cur.execute(
         _RESERVATION_SELECT + """
@@ -118,9 +119,11 @@ def list_location_reservations(cur, org_id, manager_id, all_locations=False, sta
           AND (%(all)s OR l.manager_id = %(manager)s)
           AND (%(status)s::text IS NULL OR r.status = %(status)s)
           AND (%(day)s::date IS NULL OR r.start_time::date = %(day)s)
+          AND (%(from)s::date IS NULL OR r.end_time::date >= %(from)s)
         ORDER BY r.start_time, l.name, e.name
         """,
-        {"org": org_id, "all": all_locations, "manager": manager_id, "status": status, "day": day},
+        {"org": org_id, "all": all_locations, "manager": manager_id, "status": status, "day": day,
+         "from": from_day},
     )
     return cur.fetchall()
 
@@ -408,6 +411,23 @@ def cancel_reservation(cur, org_id, reservation_id, by_user):
         "UPDATE reservations SET status = 'cancelled' WHERE reservation_id = %s AND status = 'booked' RETURNING *",
         (reservation_id,),
     )
+    return cur.fetchone()
+
+
+def delete_reservation(cur, org_id, reservation_id):
+    """Admin: remove a reservation made by mistake. Only booked / cancelled ones — the database
+    trigger trg_reservation_keep_history refuses to delete used or missed reservations (history)."""
+    res = get_reservation(cur, org_id, reservation_id)
+    if res is None:
+        return None
+    try:
+        with savepoint(cur):
+            cur.execute("DELETE FROM reservations WHERE reservation_id = %s RETURNING reservation_id",
+                        (reservation_id,))
+    except pg_errors.CheckViolation:
+        raise RuleViolation(
+            f"Reservation #{reservation_id} is {res['status'].replace('_', ' ')} and part of the usage history, "
+            "so the database refuses to delete it. Only booked or cancelled reservations can be deleted.")
     return cur.fetchone()
 
 

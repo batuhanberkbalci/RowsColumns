@@ -216,7 +216,13 @@ def renew_certification(cur, org_id, user_id, category_id, new_expires_at):
 
 
 def revoke_certification(cur, org_id, user_id, category_id):
-    """Mark a certificate revoked. Returns the updated row or None if not in this organization."""
+    """Mark a certificate revoked. Returns the updated row or None if not in this organization.
+    The previous state is kept in certification_history (trigger)."""
+    cert = get_certification(cur, org_id, user_id, category_id)
+    if cert is None:
+        return None
+    if cert["status"] == "revoked":
+        raise RuleViolation("This certificate is already revoked. Renew it to make it valid again.")
     cur.execute(
         """
         UPDATE user_certifications uc
@@ -488,7 +494,8 @@ SQL_Q06_CERTIFICATION_RISK = """
                WHEN uc.status = 'revoked'  THEN 'revoked'
                ELSE 'expires_before_end'
            END AS risk,
-           COALESCE(pp.total_points, 0) AS penalty_points
+           COALESCE(pp.total_points, 0) AS penalty_points,
+           h.action AS last_action, h.changed_at AS last_changed_at, h.changed_by_name AS last_changed_by
     FROM reservations r
     JOIN users u                ON u.user_id = r.user_id
     JOIN equipment e            ON e.equipment_id = r.equipment_id
@@ -500,6 +507,14 @@ SQL_Q06_CERTIFICATION_RISK = """
            FROM penalties p
            GROUP BY p.user_id
          ) pp ON pp.user_id = r.user_id
+    LEFT JOIN LATERAL (                  -- latest change of that certificate (certification_history)
+           SELECT ch.action, ch.changed_at, s.full_name AS changed_by_name
+           FROM certification_history ch
+           LEFT JOIN users s ON s.user_id = ch.changed_by
+           WHERE ch.user_id = r.user_id AND ch.category_id = c.category_id
+           ORDER BY ch.changed_at DESC, ch.history_id DESC
+           LIMIT 1
+         ) h ON TRUE
     WHERE c.organization_id = %s
       AND c.requires_training
       AND r.status = 'booked'
@@ -513,6 +528,32 @@ SQL_Q06_CERTIFICATION_RISK = """
 
 def certification_risk(cur, org_id):
     """Q-06: upcoming reservations on training-required equipment whose member has no valid
-    certificate for the whole reservation, with the member's total penalty points."""
+    certificate for the whole reservation, with the member's total penalty points and the last
+    recorded change of that certificate (revoked / shortened / deleted, when and by whom)."""
     cur.execute(SQL_Q06_CERTIFICATION_RISK, (org_id,))
+    return cur.fetchall()
+
+
+# =============================================================================================
+# certification_history — every grant / renewal / revocation / deletion (written by a DB trigger)
+# =============================================================================================
+
+def certification_history(cur, org_id, user_id=None, category_id=None, limit=500):
+    """Change log of the organization's certificates, newest first (FR-13, FR-15)."""
+    cur.execute(
+        """
+        SELECT ch.history_id, ch.user_id, ch.category_id, ch.action, ch.granted_at, ch.expires_at,
+               ch.status, ch.changed_at, u.full_name, c.name AS category_name, s.full_name AS changed_by_name
+        FROM certification_history ch
+        JOIN users u                ON u.user_id = ch.user_id
+        JOIN equipment_categories c ON c.category_id = ch.category_id
+        LEFT JOIN users s           ON s.user_id = ch.changed_by
+        WHERE c.organization_id = %(org)s
+          AND (%(user)s::int IS NULL OR ch.user_id = %(user)s)
+          AND (%(cat)s::int  IS NULL OR ch.category_id = %(cat)s)
+        ORDER BY ch.changed_at DESC, ch.history_id DESC
+        LIMIT %(limit)s
+        """,
+        {"org": org_id, "user": user_id, "cat": category_id, "limit": limit},
+    )
     return cur.fetchall()

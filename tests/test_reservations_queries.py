@@ -57,6 +57,7 @@ from psycopg2 import errors as pg_errors  # noqa: E402
 
 from app.db import connect  # noqa: E402
 from app.reservations import queries as q  # noqa: E402
+from tests.conftest import book_around_now  # noqa: E402
 
 
 def at(w, days, hour, minute=0):
@@ -286,9 +287,7 @@ def test_cancel_by_location_manager_admin_and_not_by_others(cur, world):
 def running(cur, w, user="m2", item="camera1", started_min_ago=30, hours=2):
     """A booked reservation that started a while ago (inserted directly, times relative to now)."""
     s = w["now"] - timedelta(minutes=started_min_ago)
-    cur.execute("""INSERT INTO reservations (user_id, equipment_id, start_time, end_time)
-                   VALUES (%s, %s, %s, %s) RETURNING *""", (w[user], w[item], s, s + timedelta(hours=hours)))
-    return cur.fetchone()
+    return book_around_now(cur, w, user, item, s, s + timedelta(hours=hours))
 
 
 def test_check_in_and_out_full_flow(cur, world):

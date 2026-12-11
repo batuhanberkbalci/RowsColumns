@@ -1,6 +1,8 @@
 """Flask routes of the reservations module (owner: Malek): booking, cancel, check-in/out, roles."""
 from datetime import datetime, time, timedelta
 
+from tests.conftest import book_around_now
+
 
 def at(w, days, hour):
     return datetime.combine(w["today"] + timedelta(days=days), time(hour))
@@ -105,10 +107,7 @@ def test_other_organization_reservation_is_404(client, login, world):
 
 def test_check_in_check_out_and_penalty_suggestion(client, login, world, conn, cur):
     s = world["now"] - timedelta(hours=3)
-    cur.execute("""INSERT INTO reservations (user_id, equipment_id, start_time, end_time)
-                   VALUES (%s, %s, %s, %s) RETURNING reservation_id""",
-                (world["m2"], world["camera1"], s, s + timedelta(hours=4)))
-    rid = cur.fetchone()["reservation_id"]
+    rid = book_around_now(cur, world, "m2", "camera1", s, s + timedelta(hours=4))["reservation_id"]
     conn.commit()
     login(client, world["manager_a"])
     assert f"#{rid}" not in html(client.get("/reservations/manage?status=completed"))
@@ -130,10 +129,7 @@ def test_check_in_check_out_and_penalty_suggestion(client, login, world, conn, c
 
 def test_no_show_through_flask(client, login, world, conn, cur):
     s = world["now"] - timedelta(minutes=30)
-    cur.execute("""INSERT INTO reservations (user_id, equipment_id, start_time, end_time)
-                   VALUES (%s, %s, %s, %s) RETURNING reservation_id""",
-                (world["m2"], world["camera1"], s, s + timedelta(hours=1)))
-    rid = cur.fetchone()["reservation_id"]
+    rid = book_around_now(cur, world, "m2", "camera1", s, s + timedelta(hours=1))["reservation_id"]
     conn.commit()
     login(client, world["admin_a"])
     client.post(f"/reservations/{rid}/no-show")

@@ -152,6 +152,23 @@ def world(conn):
     return w
 
 
+def book_around_now(cur, w, user, item, start, end):
+    """Insert a 'booked' reservation at times relative to NOW (for check-in / check-out / no-show tests).
+
+    trg_reservation_rules only accepts bookings inside the location's opening hours (09:00–18:00 in
+    `world`), so a slot like "started 30 minutes ago" would fail when the suite runs in the evening.
+    The location is opened all day for these tests; a slot that crosses midnight (only possible when
+    the suite runs around 00:00) cannot be a single-day booking, so the test is skipped then.
+    """
+    if start.date() != end.date():
+        pytest.skip("this time-relative test cannot run while its slot crosses midnight")
+    cur.execute("UPDATE locations SET opening_time = '00:00', closing_time = '23:59:59' WHERE organization_id = %s",
+                (w["org_a"],))
+    cur.execute("""INSERT INTO reservations (user_id, equipment_id, start_time, end_time)
+                   VALUES (%s, %s, %s, %s) RETURNING *""", (w[user], w[item], start, end))
+    return cur.fetchone()
+
+
 @pytest.fixture
 def app(db_url):
     application = create_app(TestConfig)

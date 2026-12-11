@@ -96,7 +96,12 @@ def test_tier_crud_and_single_default(cur, world):
 # =============================== Q-03: Weekly Quota Report (>80%) =========================
 
 def test_q03_quota_report(cur, world):
-    # m1's tier in world allows 10 hours/week -> > 8 hours triggers report
+    # A fresh member (no other bookings, so the result does not depend on the weekday the suite runs);
+    # the Student tier allows 10 hours/week -> > 8 hours triggers the report.
+    cur.execute("""INSERT INTO users (organization_id, tier_id, full_name, email, password_hash, status)
+                   SELECT organization_id, tier_id, 'Quota Member', 'quota@a.test', 'x', 'approved'
+                   FROM users WHERE user_id = %s RETURNING user_id""", (world["m1"],))
+    member = cur.fetchone()["user_id"]
     cur.execute(
         """
         INSERT INTO reservations (user_id, equipment_id, start_time, end_time, status)
@@ -107,10 +112,10 @@ def test_q03_quota_report(cur, world):
             'completed'   -- a past 9-hour session (inserted directly: no booking rules apply to history)
         )
         """,
-        (world["m1"], world["laser1"]),
+        (member, world["camera1"]),
     )
     rows = q.quota_report(cur, world["org_a"])
-    assert [r["user_id"] for r in rows] == [world["m1"]]
+    assert [r["user_id"] for r in rows] == [member]
     assert float(rows[0]["used_hours"]) == 9.0
     assert float(rows[0]["usage_percent"]) == 90.0
 

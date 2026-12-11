@@ -1,7 +1,6 @@
-"""Catalog, locations & categories — owner: İsmail Al Hamdosh.
+"""Catalog — owner: İsmail Al Hamdosh (FR-06, Q-01).
 
-Tables: locations, equipment_categories. Requirements: FR-04, FR-05, FR-06, NFR-02, NFR-03.
-STATUS: stub. See docs/tasks/ismail.md for the task list.
+Locations (FR-04) and categories (FR-05) are separate blueprints: app/locations, app/categories.
 """
 from flask import Blueprint
 

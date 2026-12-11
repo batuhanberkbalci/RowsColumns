@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Catalog · {{ org.name }}{% endblock %}
+{% block content %}
+{% set guest_org = None if current_user.is_authenticated else org.organization_id %}
+<div class="d-flex justify-content-between align-items-center">
+  <h1 class="h3">Catalog · {{ org.name }}</h1>
+  {% if current_user.is_authenticated %}
+    <a class="btn btn-primary" href="{{ url_for('catalog.search') }}">Search a free time window (Q-01)</a>
+  {% else %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('catalog.index') }}">Other organization</a>
+  {% endif %}
+</div>
+<form class="row g-2 my-3" method="get">
+  {% if guest_org %}<input type="hidden" name="org" value="{{ guest_org }}">{% endif %}
+  <div class="col-auto"><select name="category_id" class="form-select">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if category_id == c.category_id }}>{{ c.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-auto"><select name="location_id" class="form-select">
+    <option value="">All locations</option>
+    {% for l in locations %}<option value="{{ l.location_id }}" {{ 'selected' if location_id == l.location_id }}>{{ l.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button></div>
+</form>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Item</th><th>Model</th><th>Category</th><th>Location</th><th>Max session</th><th>Training</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+    <tr><td><a href="{{ url_for('catalog.item', equipment_id=i.equipment_id, org=guest_org) }}">{{ i.name }}</a></td>
+      <td>{{ i.model or '' }}</td><td>{{ i.category_name }}</td><td>{{ i.location_name }}</td><td>{{ i.max_session_hours }} h</td>
+      <td>{{ 'certificate required' if i.requires_training else '—' }}</td>
+      <td><span class="badge text-bg-{{ 'success' if i.status == 'available' else 'warning' }}">{{ i.status.replace('_', ' ') }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted">No items match.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

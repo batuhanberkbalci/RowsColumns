@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Find a free item (Q-01){% endblock %}
+{% block content %}
+<h1 class="h3">Q-01 · Find a free item</h1>
+<form class="row g-2 my-3" method="get">
+  <div class="col-md-3"><label class="form-label small">Start</label>
+    <input type="datetime-local" name="start_time" class="form-control" required value="{{ args.get('start_time', '') }}"></div>
+  <div class="col-md-3"><label class="form-label small">End</label>
+    <input type="datetime-local" name="end_time" class="form-control" required value="{{ args.get('end_time', '') }}"></div>
+  <div class="col-md-2"><label class="form-label small">Category</label><select name="category_id" class="form-select">
+    <option value="">Any</option>
+    {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if category_id == c.category_id }}>{{ c.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><label class="form-label small">Location</label><select name="location_id" class="form-select">
+    <option value="">Any</option>
+    {% for l in locations %}<option value="{{ l.location_id }}" {{ 'selected' if location_id == l.location_id }}>{{ l.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Search</button></div>
+</form>
+{% if searched %}
+<p class="text-muted">{{ results|length }} item(s) free for the whole window (available, no overlapping booking or maintenance, within opening hours and the category's session limit).</p>
+<table class="table table-sm table-striped align-middle">
+  <thead><tr><th>Item</th><th>Category</th><th>Location</th><th>Max session</th><th>Training</th><th></th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr><td><a href="{{ url_for('catalog.item', equipment_id=r.equipment_id) }}">{{ r.name }}</a></td><td>{{ r.category_name }}</td>
+      <td>{{ r.location_name }} ({{ r.opening_time.strftime('%H:%M') }}–{{ r.closing_time.strftime('%H:%M') }})</td>
+      <td>{{ r.max_session_hours }} h</td><td>{{ 'certificate required' if r.requires_training else '—' }}</td>
+      <td><a class="btn btn-sm btn-success" href="{{ url_for('reservations.create', equipment_id=r.equipment_id, start_time=args.get('start_time'), end_time=args.get('end_time')) }}">Book</a></td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted">No free item for that window.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<details><summary>SQL used</summary><pre class="bg-light p-2 small">{{ sql }}</pre></details>
+{% endblock %}

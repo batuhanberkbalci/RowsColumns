@@ -40,6 +40,7 @@ def list_managers(org_id):
             SELECT user_id, full_name
             FROM users
             WHERE organization_id = %s AND role = 'lab_manager'
+              AND status = 'approved' AND is_active
             ORDER BY full_name
             """,
             (org_id,),
@@ -53,7 +54,7 @@ def is_lab_manager_of_org(user_id, org_id):
             """
             SELECT 1 FROM users
             WHERE user_id = %s AND organization_id = %s
-              AND role = 'lab_manager'
+              AND role = 'lab_manager' AND status = 'approved' AND is_active
             """,
             (user_id, org_id),
         )

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Catalog{% endblock %}
+{% block content %}
+<h1 class="h3">Equipment catalog</h1>
+<p class="text-muted">Choose an organization to see its equipment (read-only). Log in to search free time slots and book.</p>
+<div class="list-group col-md-6">
+  {% for o in organizations %}
+    <a class="list-group-item list-group-item-action" href="{{ url_for('catalog.index', org=o.organization_id) }}">{{ o.name }} <span class="text-muted small">{{ o.type }}</span></a>
+  {% endfor %}
+</div>
+{% endblock %}

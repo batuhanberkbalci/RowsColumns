@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+<h1 class="h3">{{ item.name }} <span class="badge text-bg-{{ 'success' if item.status == 'available' else 'warning' }} fs-6">{{ item.status.replace('_', ' ') }}</span></h1>
+<dl class="row col-md-8">
+  <dt class="col-sm-4">Organization</dt><dd class="col-sm-8">{{ org.name }}</dd>
+  <dt class="col-sm-4">Category</dt><dd class="col-sm-8">{{ item.category_name }} — {{ item.category_description or '' }}</dd>
+  <dt class="col-sm-4">Model / serial</dt><dd class="col-sm-8">{{ item.model or '—' }} / {{ item.serial_no }}</dd>
+  <dt class="col-sm-4">Location</dt><dd class="col-sm-8">{{ item.location_name }}, {{ item.address }} · open {{ item.opening_time.strftime('%H:%M') }}–{{ item.closing_time.strftime('%H:%M') }}</dd>
+  <dt class="col-sm-4">Max session</dt><dd class="col-sm-8">{{ item.max_session_hours }} h{{ ' · training certificate required' if item.requires_training }}</dd>
+</dl>
+{% if current_user.is_authenticated and item.status == 'available' %}
+  <a class="btn btn-primary mb-3" href="{{ url_for('reservations.create', equipment_id=item.equipment_id) }}">Book this item</a>
+{% endif %}
+<h2 class="h5">Availability · next {{ days|length }} days</h2>
+<table class="table table-sm">
+  <thead><tr><th>Day</th><th>Busy</th></tr></thead>
+  <tbody>
+  {% for d in days %}
+    <tr><td class="text-nowrap">{{ d|dt }} <span class="text-muted small">{{ d.strftime('%a') }}</span></td>
+      <td>
+      {% for b in by_day[d] %}
+        <span class="badge text-bg-{{ 'secondary' if b.kind == 'maintenance' else 'primary' }} me-1">
+          {{ b.busy_from.strftime('%H:%M') if b.busy_from.date() == d else '…' }}–{{ b.busy_to.strftime('%H:%M') if b.busy_to.date() == d else '…' }}
+          {{ 'maintenance: ' ~ b.detail if b.kind == 'maintenance' else (b.who or 'booked') }}
+        </span>
+      {% else %}<span class="text-success small">free all day</span>{% endfor %}
+      </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -19,8 +19,12 @@ def _parse_form():
     address = f.get("address", "").strip()
     if not name:
         errs.append("Name is required.")
+    elif len(name) > 100:
+        errs.append("Name must be at most 100 characters.")
     if not address:
         errs.append("Address is required.")
+    elif len(address) > 255:
+        errs.append("Address must be at most 255 characters.")
 
     opening = closing = None
     try:

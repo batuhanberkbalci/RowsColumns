@@ -10,7 +10,7 @@ bp = Blueprint("categories", __name__, url_prefix="/categories")
 MANAGE_ROLES = ("org_admin", "lab_manager")
 
 
-def _positive_int(raw, label, errs, required):
+def _positive_int(raw, label, errs, required, maximum):
     raw = (raw or "").strip()
     if not raw:
         if required:
@@ -23,6 +23,9 @@ def _positive_int(raw, label, errs, required):
         return None
     if value <= 0:
         errs.append(f"{label} must be greater than 0.")
+        return None
+    if value > maximum:
+        errs.append(f"{label} must be at most {maximum}.")
         return None
     return value
 
@@ -39,9 +42,9 @@ def _parse_form():
 
     description = f.get("description", "").strip() or None
     max_session = _positive_int(f.get("max_session_hours"),
-                                "Maximum session length", errs, True)
+                                "Maximum session length", errs, True, 24)
     interval = _positive_int(f.get("maintenance_interval_hours"),
-                             "Maintenance interval", errs, False)
+                             "Maintenance interval", errs, False, 100000)
     requires_training = "requires_training" in f
 
     data = dict(name=name, description=description,

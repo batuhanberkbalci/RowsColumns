@@ -2,7 +2,9 @@
 
 Source of truth: `sql/schema/NN_<table>.sql` (one file per table, numeric = FK dependency
 order). This file summarizes them and must be kept in sync. Approved design: Milestone 2,
-sections 5–6. 11 tables, all **implemented** in the first push (M3).
+sections 5–6. 11 tables from the M2 design + `certification_history` (added in M3 after the TA meeting),
+all **implemented**. Cross-table rules are enforced by triggers in `sql/schema/13_integrity_rules.sql`
+(answers to the TA questions: `docs/ta-feedback.md`).
 
 Create: `python sql/init_db.py --reset --seed` (or `psql "$DATABASE_URL" -f sql/schema.sql`).
 
@@ -65,7 +67,9 @@ write transaction.
 | created_at | TIMESTAMP | NOT NULL DEFAULT NOW() |
 | approved_at | TIMESTAMP | |
 Index `idx_users_organization (organization_id)`; unique index `uq_users_email_lower (lower(email))`
-(e-mail unique regardless of letter case). App check: tier belongs to the user's organization.
+(e-mail unique regardless of letter case). Composite FK `fk_users_tier_same_org (tier_id, organization_id) →
+membership_tiers (tier_id, organization_id)` (target `uq_tier_id_org`): the tier is of the user's organization.
+`uq_user_id_org (user_id, organization_id)` is the target of `fk_locations_manager_same_org`.
 
 ### 4. locations — İsmail · `04_locations.sql`
 | Column | Type | Constraints |
@@ -196,12 +200,42 @@ Record every change here (M3 report section 2.4 is copied from this table).
 | maintenance_records | no rule between status and actual_end | `chk_maintenance_actual_end`, `chk_maintenance_actual_after_start` | **M2 feedback (−0.25)** |
 | usage_sessions | — | `chk_session_return`: return condition recorded exactly at check-out | a checked-out session always says how the item came back |
 | users | `email` UNIQUE | + unique index on `lower(email)` | `Ali@x.com` and `ali@x.com` must be one account (BR-1) |
+| users, locations | same-organization checks in the app | composite FKs `fk_users_tier_same_org`, `fk_locations_manager_same_org` | TA: rules must be in the database |
+| all tables | cross-table rules only in the Flask code | triggers in `13_integrity_rules.sql` (see above) | TA: rules must be in the database |
+| **certification_history** (new table) | renew / revoke overwrote the certificate row | append-only log written by `trg_certification_history`; shown on the history page, member pages and Q-06 | TA: the old record must not be lost on renew / revoke |
+| reservations | — | admin can delete booked / cancelled reservations; `trg_reservation_keep_history` refuses used ones | TA: every CRUD action has a button and refused deletes show the error |
 | seed | dev-size data | M2 §7 targets: 3 orgs, 10 tiers, 108 users, 8 locations, 15 categories, 60 items, 117 maintenance records, ~1,050 reservations, ~700 sessions | — |
 
 ### Decided
 | Proposal | Decision |
 |---|---|
 | Per-weekday opening hours (İsmail, 22.11) | Not adopted: İsmail rebuilt locations on the M2 design (single `opening_time` / `closing_time`) on 02.12 |
+
+### 12. certification_history — Batuhan · `12_certification_history.sql` (added in M3)
+| Column | Type | Constraints |
+|---|---|---|
+| history_id | SERIAL | PK |
+| user_id | INT | NOT NULL, FK → users ON DELETE CASCADE |
+| category_id | INT | NOT NULL, FK → equipment_categories ON DELETE CASCADE |
+| action | VARCHAR(20) | NOT NULL, CHECK IN ('granted','renewed','updated','revoked','deleted') |
+| granted_at / expires_at | DATE | state of the certificate after the change |
+| status | VARCHAR(20) | CHECK IN ('active','revoked') |
+| changed_by | INT | FK → users ON DELETE SET NULL (from the transaction setting `app.user_id`) |
+| changed_at | TIMESTAMP | NOT NULL DEFAULT NOW() |
+Written only by the trigger `trg_certification_history` (AFTER INSERT/UPDATE/DELETE on user_certifications).
+Index `idx_cert_history_pair (user_id, category_id, changed_at)`.
+
+### Cross-table rules — `13_integrity_rules.sql` (BEFORE triggers, SQLSTATE 23514, constraint name = trigger name)
+| Trigger | Table | Rule |
+|---|---|---|
+| `trg_locations_manager_role` | locations | manager is an approved, active lab manager (same org via `fk_locations_manager_same_org`) |
+| `trg_equipment_same_org` | equipment | category and location of the same organization |
+| `trg_maintenance_technician` | maintenance_records | technician is staff of the item's organization |
+| `trg_reservation_rules` | reservations | same organization; for a new / rescheduled / re-activated booking: member approved & active, item available, ≤ max session, inside opening hours, no maintenance; future bookings: tier limits and valid certificate; locks item and member rows |
+| `trg_reservation_keep_history` | reservations | checked_in / completed / no_show reservations cannot be deleted |
+| `trg_session_staff` | usage_sessions | check-in by staff of the item's organization |
+| `trg_certification_rules` | user_certifications | member and category of the same organization; category requires training |
+| `trg_penalty_rules` | penalties | issuer is staff of the member's organization; linked reservation is the member's |
 
 ## Normalization note (Milestone 4)
 

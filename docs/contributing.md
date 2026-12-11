@@ -15,7 +15,7 @@ mandatory TA meeting 30.11–04.12.2026). See `docs/milestones.md`.
 |---|---|
 | `docs/tasks/<your-name>.md` | **Your** task list: tables, routes, queries, seed, tests, done-criteria |
 | `docs/requirements.md` | FR/NFR with owners, business rules BR-0…BR-9, complex queries Q-01…Q-06 |
-| `docs/schema.md` | All 11 tables as implemented (matches `sql/schema/*.sql`), changes vs M2 |
+| `docs/schema.md` | All 12 tables as implemented (matches `sql/schema/*.sql`), changes vs M2 |
 | `docs/architecture.md` | Request flow, `app/db.py` API, auth/roles, org scoping, **cross-module interfaces** |
 | `docs/testing.md` | How to run and write tests (real PostgreSQL test DB) |
 | `docs/m3-report-guide.md` | Which file/test/screenshot answers which section of the M3 report |

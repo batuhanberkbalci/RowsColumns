@@ -6,7 +6,7 @@ Each member fills the rows for their own tables/routes and sends them to Abdulla
 | § | Section (points) | Source in the repo | Evidence to capture |
 |---|---|---|---|
 | 1 | Team info | M2 report §1; DBMS = PostgreSQL 16 | — |
-| 2.1 | Implemented tables (20) | `docs/schema.md` table list, owner column | status per table (all 11 *Implemented*) |
+| 2.1 | Implemented tables (20) | `docs/schema.md` table list, owner column | status per table (all 12 *Implemented*; certification_history added in M3) |
 | 2.2 | SQL schema | `sql/schema/NN_<table>.sql` — paste your files, name the file | — |
 | 2.3 | Structure evidence | `psql equipment_db -c '\d+ <table>'` | screenshot per table you own |
 | 2.4 | Changes from M2 | `docs/schema.md` → "Changes from Milestone 2" | copy the table |
@@ -175,3 +175,15 @@ COMMIT → redirect /reservations/` ; check-out with `damaged` → banner linkin
 * `python -m pytest -v` — all tests green (screenshot the summary line).
 * Constraint violations a module does not catch become a **400 page naming the constraint** (`app/__init__.py`,
   safety net), never a 500 — `tests/test_core.py::test_database_error_safety_net_returns_400_not_500`.
+
+## Added after the TA meeting (all members can cite these in §2.4 / §3)
+
+* `docs/ta-feedback.md` — every TA question with the answer, the database object and the test.
+* New table **`certification_history`** (Batuhan, `sql/schema/12_certification_history.sql`) — list it in §2.1 as
+  *Implemented (added in M3)* and in §2.4 "Changes from M2".
+* `sql/schema/13_integrity_rules.sql` — one trigger per module; each owner lists theirs in §3.2
+  (Beytullah: composite FK `fk_users_tier_same_org`; İsmail: `fk_locations_manager_same_org`,
+  `trg_locations_manager_role`; Abdullah: `trg_equipment_same_org`, `trg_maintenance_technician`;
+  Malek: `trg_reservation_rules`, `trg_reservation_keep_history`, `trg_session_staff`;
+  Batuhan: `trg_certification_rules`, `trg_penalty_rules`, `trg_certification_history`).
+* §3.3 evidence: `python -m pytest -v tests/test_db_rules.py` — each test writes raw SQL and gets the named constraint.

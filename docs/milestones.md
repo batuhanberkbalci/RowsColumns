@@ -27,7 +27,7 @@ Everyone attends and demonstrates their own part. Expected:
 Rubric (template sections): schema implementation 20 · keys/relationships/constraints 15 ·
 data population 10 · Flask structure/config 10 · DB connectivity + raw SQL 15 · routes/endpoints 20 ·
 report/evidence 5 · individual contributions 5.
-- [x] Schema for all 11 tables, indexes, constraints
+- [x] Schema for all 11 tables + certification_history, indexes, constraints, rule triggers (TA feedback)
 - [ ] Data populated to the M2 targets (members.py ✅; others grow their seed modules)
 - [x] Flask app structure (blueprints), psycopg2 connection, config via `.env`
 - [ ] Main routes per module connected to the DB with raw SQL (members ✅)

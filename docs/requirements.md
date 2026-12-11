@@ -100,6 +100,8 @@ the free-time-window search and booking are only for approved members.
 | Grant / renew / revoke (admin: delete) certification | CRUD | Lab Mgr, Admin | user_certifications | FR-13 | Batuhan ✅ |
 | Record / edit / remove penalty | CRUD | Lab Mgr, Admin | penalties | FR-14 | Batuhan ✅ |
 | View own certifications and penalties | R | Member, Lab Mgr | user_certifications, penalties | FR-15 | Batuhan ✅ |
+| Certificate history (every grant / renewal / revocation / deletion) | R | Lab Mgr, Admin, Member (own) | certification_history | FR-13, FR-15 | Batuhan ✅ |
+| Delete a reservation made by mistake (booked / cancelled only) | D | Admin | reservations | FR-11 | Malek ✅ |
 
 ## Complex queries (M2 section 9) — shown in the UI in Milestone 4
 

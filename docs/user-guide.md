@@ -67,7 +67,7 @@ python sql/init_db.py --reset --seed
 Expected output (the counts are the Milestone 2 data targets):
 
 ```
-Creating tables ...  (11 files)
+Creating tables ...  (13 files: 12 tables + the rule triggers)
 Seeding ...
   seeded    auth          organizations=3, membership_tiers=10, users=108
   seeded    catalog       locations=8, equipment_categories=15
@@ -93,7 +93,7 @@ row count of every table (quick check that the connection works).
 ### 1.7 Run the tests
 
 ```bash
-python -m pytest -q                   # whole suite, about 30 s
+python -m pytest -q                   # whole suite (305 tests), about 40 s
 python -m pytest -v tests/test_schema_reservations.py   # one file, one line per test
 ```
 
@@ -150,8 +150,8 @@ A new registration is **pending**: logging in is refused until an administrator 
 | Book | **Book** button in the search results, an item page, or **Reservations → New reservation** | see below |
 | See, reschedule, cancel own bookings | **Reservations** | only upcoming bookings that have not started |
 | Own usage sessions | **Reservations → Usage history** | |
-| Own certificates and penalty points | **My certifications & penalties** | |
-| Change name / e-mail / password | click your name in the navigation bar | e-mail must be unused; current password required |
+| Own certificates (with their change history) and penalty points | your name (top right) → **My certificates & penalties** | |
+| Change name / e-mail / password | your name (top right) → **My profile** | e-mail must be unused; current password required |
 
 A booking is accepted only if **all** of these hold (otherwise the reason is shown and nothing is saved):
 
@@ -169,15 +169,15 @@ Everything a member can do, plus:
 
 | Task | Where |
 |---|---|
-| Today's bookings at my locations; check in, check out, no-show, cancel | **Reservations → My locations** (filter by day / status) |
+| Bookings at my locations (today and upcoming by default; *All* shows history); check in, check out, no-show, cancel | **Reservations → My locations** |
 | Check out with the returned condition | **Check out** on a checked-in booking; a *damaged* or *late* return offers a pre-filled penalty form |
 | Usage history per member or per item | **Reservations → Usage history** |
 | Utilization report (Q-05) | **Reservations → Utilization** |
 | Equipment: add, edit, retire, delete (only without history) | **Equipment** |
 | Maintenance: schedule, start, complete, cancel, history; conflicting bookings (Q-02); items due (Q-04) | **Equipment** → item → **Maintenance** · **Equipment → Maintenance due (Q-04)** |
 | Categories (session length, training flag, maintenance interval) | **Categories** |
-| Certificates: grant, renew, revoke; certified members of a category; risk report (Q-06) | **Certifications & penalties** menu |
-| Record penalties | **Certifications & penalties → Penalties → Record penalty** |
+| Certificates: grant, renew, revoke; certified members of a category; full change history; risk report (Q-06) | **Certificates & penalties** menu |
+| Record penalties | **Certificates & penalties → Penalties → Record penalty** |
 | Weekly quota report (Q-03) | `/auth/quota` |
 
 Check-in is possible from 15 minutes before the start until the end; a booking can be marked as a
@@ -196,9 +196,11 @@ Everything a lab manager can do at **all** locations of the organization, plus:
 | Membership tiers: create, edit, delete, choose the default | **Users & tiers → Membership tiers** |
 | Weekly quota report (Q-03) | **Users & tiers → Weekly quota** |
 | Locations (address, opening hours, lab manager) | **Locations** |
-| Edit / delete penalties, delete certificates | **Certifications & penalties** |
+| Edit / delete penalties, delete certificates | **Certificates & penalties** |
+| Delete a reservation made by mistake (booked / cancelled only; used ones are kept as history) | **Reservations → All locations** |
 
-An admin cannot deactivate, delete or demote their own account, and the last active admin of an
+Every list shows its Edit / Delete buttons on every row, also when the action is not allowed — trying it
+shows why (e.g. a user with history can only be deactivated). An admin cannot deactivate, delete or demote their own account, and the last active admin of an
 organization cannot be removed. The default tier cannot be deleted; a tier still assigned to users
 cannot be deleted.
 
@@ -215,7 +217,7 @@ cannot be deleted.
 | Q-05 utilization report with `RANK()` | `/reservations/utilization` | lab manager |
 | Q-06 certification risk | `/members/certifications/risk` | lab manager |
 
-Every report page has a **SQL used** section showing the query.
+Every report page has a **SQL used** section showing the query and names the query's owner.
 
 ---
 
@@ -232,6 +234,10 @@ Rules are enforced by PostgreSQL itself, so they hold even for SQL typed directl
 | One default tier per organization | partial unique index `uq_one_default_tier_per_org` |
 | E-mail unique (case-insensitive), student number unique per organization | `uq_users_email_lower`, `uq_student_no_per_org` |
 | Users / items / locations / categories with history cannot be deleted | foreign keys `ON DELETE RESTRICT` |
+| Tier, location manager, item, technician, certificate, penalty, booking never mix organizations | composite FKs + triggers in `sql/schema/13_integrity_rules.sql` |
+| Booking rules (available item, session length, opening hours, maintenance, tier limits, certificate) | trigger `trg_reservation_rules` |
+| Used / missed reservations cannot be deleted | trigger `trg_reservation_keep_history` |
+| Every certificate change is kept (who, when, what) | trigger `trg_certification_history` → table `certification_history` |
 
 If a request still breaks a database rule, the application rolls the transaction back and shows a
 page naming the violated constraint instead of crashing.

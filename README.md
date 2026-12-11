@@ -20,7 +20,7 @@ equipment, tiers and rules are kept separate. All database access is **raw SQL t
 
 | Part | Status |
 |---|---|
-| Schema — all 11 tables, keys, constraints, indexes, exclusion constraint, consistency trigger | ✅ |
+| Schema — 12 tables, keys, constraints, indexes, exclusion constraint, cross-table rule triggers, certificate history | ✅ |
 | Sample data — M2 targets (108 users, 60 items, ~1,050 reservations, ~700 sessions), all rules respected | ✅ |
 | Flask app, psycopg2 connection, blueprints, `/health/db` | ✅ |
 | Auth, registration, users, tiers (FR-01–03) + Q-03 | ✅ |
@@ -30,6 +30,7 @@ equipment, tiers and rules are kept separate. All database access is **raw SQL t
 | Certifications & penalties (FR-13–15) + Q-06 | ✅ |
 
 **Full setup and usage instructions (every role, every page, troubleshooting): [`docs/user-guide.md`](docs/user-guide.md).**
+Answers to the TA meeting questions, with the evidence for each: [`docs/ta-feedback.md`](docs/ta-feedback.md).
 
 ## Requirements
 
@@ -50,7 +51,7 @@ cp .env.example .env                 # then edit DATABASE_URL / TEST_DATABASE_UR
 createdb equipment_db                # Windows: createdb -U postgres equipment_db
 createdb equipment_test
 
-python sql/init_db.py --reset --seed # create the 11 tables and insert sample data
+python sql/init_db.py --reset --seed # create the 12 tables and insert sample data
 flask --app run.py run --debug       # http://127.0.0.1:5000
 ```
 
@@ -77,7 +78,7 @@ Useful pages: `/health/db` (JSON: DB version + row count per table) · `/catalog
 ## Tests
 
 ```bash
-python -m pytest -q        # 283 tests: constraints, business rules, concurrency, routes, seed consistency
+python -m pytest -q        # 305 tests: constraints, database rules, concurrency, routes, seed consistency
 ```
 
 Runs against the real PostgreSQL database in `TEST_DATABASE_URL` (its tables are dropped and

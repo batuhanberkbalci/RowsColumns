@@ -104,7 +104,7 @@ def edit(category_id):
     if request.method == "POST":
         data, errs = _parse_form()
         if errs:
-            return _render_form(request.form, errs)
+            return _render_form(request.form, errs, editing=True)
 
         db = get_db()
         try:
@@ -113,7 +113,7 @@ def edit(category_id):
         except pg_errors.UniqueViolation:
             db.rollback()
             return _render_form(request.form,
-                                ["A category with this name already exists."])
+                                ["A category with this name already exists."], editing=True)
         flash("Category updated.", "success")
         return redirect(url_for("categories.index"))
 

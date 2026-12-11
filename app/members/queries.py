@@ -16,8 +16,6 @@ PUBLIC INTERFACE FOR OTHER MODULES (keep these signatures stable):
     has_valid_certification(cur, user_id, category_id, on_date)              -> anyone
     total_penalty_points(cur, user_id)                                       -> anyone
 """
-from datetime import date
-
 from app.errors import RuleViolation
 
 CERT_STATUSES = ("active", "revoked")
@@ -151,9 +149,15 @@ def get_certification(cur, org_id, user_id, category_id):
     return cur.fetchone()
 
 
+def _db_today(cur):
+    """Today's date from the database clock (Europe/Istanbul), not the web server's time zone."""
+    cur.execute("SELECT CURRENT_DATE AS today")
+    return cur.fetchone()["today"]
+
+
 def grant_certification(cur, org_id, user_id, category_id, expires_at=None, granted_at=None):
     """INSERT a new certificate after checking the cross-table rules. Returns the new row."""
-    granted_at = granted_at or date.today()
+    granted_at = granted_at or _db_today(cur)
     if expires_at is not None and expires_at <= granted_at:
         raise RuleViolation("The expiry date must be after the grant date.")
 
@@ -199,7 +203,7 @@ def renew_certification(cur, org_id, user_id, category_id, new_expires_at):
     if new_expires_at is not None:
         if new_expires_at <= cert["granted_at"]:
             raise RuleViolation("The new expiry date must be after the grant date.")
-        if new_expires_at < date.today():
+        if new_expires_at < _db_today(cur):
             raise RuleViolation("The new expiry date is in the past; the certificate would not be valid.")
     cur.execute(
         """

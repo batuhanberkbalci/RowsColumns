@@ -5,7 +5,7 @@
     GET /catalog/items/<id>       item detail + availability calendar of the next 14 days              FR-06
 (locations CRUD = /locations/…, FR-04; categories CRUD = /categories/…, FR-05)
 """
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from flask import abort, flash, render_template, request
 from flask_login import current_user, login_required
@@ -43,10 +43,17 @@ def index():
 
 
 def _parse_dt(value, label):
+    if not value:
+        return None
     try:
-        return datetime.fromisoformat(value).replace(second=0, microsecond=0) if value else None
+        parsed = datetime.fromisoformat(value)
     except ValueError:
         raise RuleViolation(f"{label} is not a valid date and time.")
+    # Times are Istanbul local time without a zone; mixing a "+03:00" value with a plain one
+    # made Python compare aware and naive datetimes and crashed the page (HTTP 500).
+    if parsed.tzinfo is not None:
+        raise RuleViolation(f"{label} must be a local date and time without a time zone.")
+    return parsed.replace(second=0, microsecond=0)
 
 
 @bp.route("/search")
@@ -79,7 +86,9 @@ def item(equipment_id):
         if org is None:
             abort(404)
         it = or_404(q.get_item(cur, org["organization_id"], equipment_id))
-        start_day = datetime.combine(date.today(), datetime.min.time())
+        # "today" from the database clock (Europe/Istanbul), not the web server's time zone
+        cur.execute("SELECT CURRENT_DATE AS today")
+        start_day = datetime.combine(cur.fetchone()["today"], datetime.min.time())
         calendar = q.item_calendar(cur, equipment_id, start_day, show_names=current_user.is_authenticated)
     days = [(start_day + timedelta(days=i)).date() for i in range(q.CALENDAR_DAYS)]
     by_day = {d: [b for b in calendar if b["busy_from"].date() <= d <= b["busy_to"].date()] for d in days}

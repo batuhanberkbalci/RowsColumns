@@ -107,6 +107,22 @@ def role_required(*roles):
     return decorator
 
 
+def safe_next(target):
+    """Return target only if it is a path on this site, else None (prevents open redirects).
+
+    Rejects absolute URLs ("https://evil.com"), protocol-relative ones ("//evil.com") and
+    backslash tricks ("/\\evil.com"), which browsers treat like "//evil.com".
+    """
+    from urllib.parse import urlparse
+
+    if not target or not target.startswith("/") or "\\" in target or target.startswith("//"):
+        return None
+    parts = urlparse(target)
+    if parts.scheme or parts.netloc:
+        return None
+    return target
+
+
 def current_org_id():
     """Organization of the logged-in user. Every organization-data query must filter by this."""
     return current_user.organization_id
